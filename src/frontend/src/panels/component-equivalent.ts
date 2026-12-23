@@ -54,6 +54,7 @@ export function compareComponentSpecs(
   confirmations: { pinoutVerified: boolean; packageVerified: boolean },
 ): CompatibilityResult {
   const reasons: string[] = [];
+  const uncomparable: string[] = [];
   const missing = (Object.keys(COMPONENT_SPEC_LABELS) as ComponentSpecKey[])
     .filter(key => !original[key].trim() || !candidate[key].trim());
 
@@ -67,30 +68,46 @@ export function compareComponentSpecs(
   if (original.maxVoltage && candidate.maxVoltage) {
     const a = Number(original.maxVoltage);
     const b = Number(candidate.maxVoltage);
-    if (Number.isFinite(a) && Number.isFinite(b) && b < a) reasons.push('Candidate maximum voltage is lower.');
+    if (!Number.isFinite(a) || !Number.isFinite(b)) uncomparable.push('Maximum voltage must be entered as numeric values in the same unit.');
+    else if (b < a) reasons.push('Candidate maximum voltage is lower.');
   }
   if (original.maxCurrent && candidate.maxCurrent) {
     const a = Number(original.maxCurrent);
     const b = Number(candidate.maxCurrent);
-    if (Number.isFinite(a) && Number.isFinite(b) && b < a) reasons.push('Candidate maximum current is lower.');
+    if (!Number.isFinite(a) || !Number.isFinite(b)) uncomparable.push('Maximum current must be entered as numeric values in the same unit.');
+    else if (b < a) reasons.push('Candidate maximum current is lower.');
   }
   if (original.power && candidate.power) {
     const a = Number(original.power);
     const b = Number(candidate.power);
-    if (Number.isFinite(a) && Number.isFinite(b) && b < a) reasons.push('Candidate power dissipation rating is lower.');
+    if (!Number.isFinite(a) || !Number.isFinite(b)) uncomparable.push('Power dissipation must be entered as numeric values in the same unit.');
+    else if (b < a) reasons.push('Candidate power dissipation rating is lower.');
   }
   if (original.rdsOn && candidate.rdsOn) {
     const a = Number(original.rdsOn);
     const b = Number(candidate.rdsOn);
-    if (Number.isFinite(a) && Number.isFinite(b) && b > a) reasons.push('Candidate RDS(on) is higher.');
+    if (!Number.isFinite(a) || !Number.isFinite(b)) uncomparable.push('RDS(on) must be entered as numeric values in the same unit.');
+    else if (b > a) reasons.push('Candidate RDS(on) is higher.');
+  }
+  for (const key of ['gateVoltage', 'frequency'] as const) {
+    if (original[key] && candidate[key] && normalize(original[key]) !== normalize(candidate[key])) {
+      uncomparable.push(`${COMPONENT_SPEC_LABELS[key]} differs; circuit-specific operating range review is required.`);
+    }
+  }
+  if (original.thermalResistance && candidate.thermalResistance) {
+    const a = Number(original.thermalResistance);
+    const b = Number(candidate.thermalResistance);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) uncomparable.push('Thermal resistance must be numeric and use the same unit.');
+    else if (b > a) reasons.push('Candidate thermal resistance is higher.');
   }
 
   if (reasons.length) return { status: 'not-equivalent', reasons, missing };
-  if (missing.length || !confirmations.pinoutVerified || !confirmations.packageVerified) {
+  if (missing.length || uncomparable.length || !confirmations.pinoutVerified || !confirmations.packageVerified) {
     return {
       status: 'needs-review',
       reasons: [
         'All required specifications and datasheet evidence must be checked by a technician.',
+        ...uncomparable,
         ...(!confirmations.pinoutVerified ? ['Pin-to-pin compatibility has not been confirmed.'] : []),
         ...(!confirmations.packageVerified ? ['Physical package / footprint has not been confirmed.'] : []),
       ],
