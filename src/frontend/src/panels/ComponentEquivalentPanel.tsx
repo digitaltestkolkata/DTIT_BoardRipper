@@ -82,8 +82,8 @@ export function ComponentEquivalentPanel() {
       </section>
 
       <div className="ce-spec-grid">
-        <SpecEditor title=Original part specifications value={original} onChange={v => { setOriginal(v); resetComparison(); }} />
-        <SpecEditor title=Alternative candidate specifications value={candidate} onChange={v => { setCandidate(v); resetComparison(); }} />
+        <SpecEditor title="Original part specifications" value={original} onChange={v => { setOriginal(v); resetComparison(); }} />
+        <SpecEditor title="Alternative candidate specifications" value={candidate} onChange={v => { setCandidate(v); resetComparison(); }} />
       </div>
 
       <section className="ce-card">
