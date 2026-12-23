@@ -116,44 +116,44 @@ export function renderRecipe(recipe: ClientRecipe, ctx: RecipeContext): Rendered
     case 'claude-code':
       return { url, usesOAuth, action: t('mcpClients.action.copyCommand', 'Copy command'),
         snippet: usesOAuth
-          ? `claude mcp add --transport http boardripper ${url}`
-          : `claude mcp add --transport http boardripper ${url} \\\n  --header "${header}"` };
+          ? `claude mcp add --transport http dtit-repair-ai ${url}`
+          : `claude mcp add --transport http dtit-repair-ai ${url} \\\n  --header "${header}"` };
     case 'cursor': {
       const cfg = { url, ...(headers ? { headers } : {}) };
       return { url, usesOAuth, action: t('mcpClients.action.addTo', 'Add to {client}', { client: 'Cursor' }),
-        link: `cursor://anysphere.cursor-deeplink/mcp/install?name=boardripper&config=${encodeURIComponent(b64(JSON.stringify(cfg)))}`,
-        snippet: json({ mcpServers: { boardripper: cfg } }) };
+        link: `cursor://anysphere.cursor-deeplink/mcp/install?name=dtit-repair-ai&config=${encodeURIComponent(b64(JSON.stringify(cfg)))}`,
+        snippet: json({ mcpServers: { 'dtit-repair-ai': cfg } }) };
     }
     case 'vscode': {
-      const cfg = { name: 'boardripper', type: 'http', url, ...(headers ? { headers } : {}) };
+      const cfg = { name: 'dtit-repair-ai', type: 'http', url, ...(headers ? { headers } : {}) };
       return { url, usesOAuth, action: t('mcpClients.action.addTo', 'Add to {client}', { client: 'VS Code' }),
         link: `vscode:mcp/install?${encodeURIComponent(JSON.stringify(cfg))}`,
-        snippet: json({ servers: { boardripper: { type: 'http', url, ...(headers ? { headers } : {}) } } }) };
+        snippet: json({ servers: { 'dtit-repair-ai': { type: 'http', url, ...(headers ? { headers } : {}) } } }) };
     }
     case 'windsurf':
       return { url, usesOAuth, action: t('mcpClients.action.copy', 'Copy'),
-        snippet: json({ mcpServers: { boardripper: { serverUrl: url, headers: { Authorization: `Bearer ${tok}` } } } }) };
+        snippet: json({ mcpServers: { 'dtit-repair-ai': { serverUrl: url, headers: { Authorization: `Bearer ${tok}` } } } }) };
     case 'codex':
       return { url, usesOAuth, action: t('mcpClients.action.copyCommands', 'Copy commands'),
-        snippet: `export BOARDRIPPER_TOKEN=${tok}\ncodex mcp add boardripper --url ${url} \\\n  --bearer-token-env-var BOARDRIPPER_TOKEN` };
+        snippet: `export DTIT_REPAIR_AI_TOKEN=${tok}\ncodex mcp add dtit-repair-ai --url ${url} \\\n  --bearer-token-env-var DTIT_REPAIR_AI_TOKEN` };
     case 'gemini':
       return { url, usesOAuth, action: t('mcpClients.action.copyCommand', 'Copy command'),
-        snippet: `gemini mcp add --transport http \\\n  --header "${header}" \\\n  boardripper ${url}` };
+        snippet: `gemini mcp add --transport http \\\n  --header "${header}" \\\n  dtit-repair-ai ${url}` };
     case 'zed':
       return { url, usesOAuth, action: t('mcpClients.action.copy', 'Copy'),
-        snippet: json({ context_servers: { boardripper: { url, headers: { Authorization: `Bearer ${tok}` } } } }) };
+        snippet: json({ context_servers: { 'dtit-repair-ai': { url, headers: { Authorization: `Bearer ${tok}` } } } }) };
     case 'claude-desktop':
       return { url, usesOAuth, action: t('mcpClients.action.copy', 'Copy'),
-        snippet: json({ mcpServers: { boardripper: { command: 'npx', args: ['-y', 'mcp-remote', url, '--header', header] } } }) };
+        snippet: json({ mcpServers: { 'dtit-repair-ai': { command: 'npx', args: ['-y', 'mcp-remote', url, '--header', header] } } }) };
     case 'lmstudio': {
       const cfg = { url, headers: { Authorization: `Bearer ${tok}` } };
       return { url, usesOAuth, action: t('mcpClients.action.addTo', 'Add to {client}', { client: 'LM Studio' }),
-        link: `lmstudio://add_mcp?name=boardripper&config=${encodeURIComponent(b64(JSON.stringify(cfg)))}`,
-        snippet: json({ mcpServers: { boardripper: cfg } }) };
+        link: `lmstudio://add_mcp?name=dtit-repair-ai&config=${encodeURIComponent(b64(JSON.stringify(cfg)))}`,
+        snippet: json({ mcpServers: { 'dtit-repair-ai': cfg } }) };
     }
     case 'all':
       return { url, usesOAuth, action: t('mcpClients.action.copyCommand', 'Copy command'),
-        snippet: `npx add-mcp ${url} --name boardripper \\\n  --header "${header}" --all -g` };
+        snippet: `npx add-mcp ${url} --name dtit-repair-ai \\\n  --header "${header}" --all -g` };
     case 'chatgpt':
     case 'claude-ai':
       return { url, usesOAuth, action: '' };

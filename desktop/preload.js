@@ -60,6 +60,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // resolves to whether MCP is enabled after the call (false if an enable
   // failed to become healthy).
   getMcpEnabled: () => ipcRenderer.invoke('get-mcp-enabled'),
+  installClaudeDesktopMcp: (url, token) => ipcRenderer.invoke('mcp:install-claude-desktop', { url, token }),
   setMcpEnabled: (on) => ipcRenderer.invoke('set-mcp-enabled', on),
 
   // Worklist documents in <userData>/worklists/ (worklist-files.js). Used by

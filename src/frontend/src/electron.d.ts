@@ -42,6 +42,7 @@ interface ElectronAPI {
 
   // MCP server sidecar toggle (see desktop/main.js)
   getMcpEnabled: () => Promise<boolean>;
+  installClaudeDesktopMcp?: (url: string, token: string) => Promise<{ ok: boolean; configPath?: string; serverId?: string; restartRequired?: boolean; error?: string }>;
   setMcpEnabled: (on: boolean) => Promise<boolean>;
 
   // Self-update (see desktop/updater.js)

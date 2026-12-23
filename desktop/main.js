@@ -9,6 +9,7 @@ const { createInstallationIdentity } = require('./installation-identity');
 const { createLicenseTokenStore } = require('./license-token');
 const { loadLicenseConfig } = require('./license-config');
 const { importOfflineLicense } = require('./offline-license');
+const { installClaudeDesktopConfig } = require('./claude-mcp-config');
 const licenseConfig = loadLicenseConfig({ appPath: __dirname, isPackaged: app.isPackaged });
 const trialEngine = createTrialEngine({ app, safeStorage });
 const hardwareIdentity = createHardwareIdentity(); // retained for legacy TPM diagnostics
@@ -673,6 +674,28 @@ registerWorklistIpc(ipcMain, path.join(app.getPath('userData'), 'worklists'));
 // file. Returns whether MCP is enabled after the call (false if a requested
 // enable failed to become healthy).
 ipcMain.handle('get-mcp-enabled', () => !!loadSettings().mcpEnabled);
+
+// One-click Claude Desktop connector. Only the local renderer may invoke it;
+// the helper validates loopback URL, preserves other MCP servers and backs up
+// the existing config before writing the DTIT browser-scoped pairing token.
+ipcMain.handle('mcp:install-claude-desktop', (_event, input) => {
+  if (!currentBackend || !loadSettings().mcpEnabled) {
+    return { ok: false, error: 'Enable the DTIT AI server before connecting Claude Desktop.' };
+  }
+  if (!input || typeof input.url !== 'string' || typeof input.token !== 'string') {
+    return { ok: false, error: 'The DTIT MCP URL or browser pairing token is missing.' };
+  }
+  try {
+    return installClaudeDesktopConfig({
+      appDataPath: app.getPath('appData'),
+      url: input.url,
+      token: input.token,
+    });
+  } catch (error) {
+    log('WARN', 'Claude Desktop MCP config install failed: ' + (error?.message || 'unknown error'));
+    return { ok: false, error: error?.message || 'Could not configure Claude Desktop.' };
+  }
+});
 
 ipcMain.handle('set-mcp-enabled', async (_event, on) => {
   const settings = loadSettings();

@@ -128,6 +128,7 @@ export function IntegrationsSection() {
   const [useShared, setUseShared] = useState(false);
   const [sharedToken, setSharedToken] = useState('');
   const [test, setTest] = useState<{ ok: boolean; tools?: string[]; error?: string } | null>(null);
+  const [claudeInstall, setClaudeInstall] = useState<{ ok: boolean; configPath?: string; error?: string } | null>(null);
   const me = getMcpClientIdentity().id;
 
   const refresh = useCallback(() => {
@@ -277,6 +278,33 @@ export function IntegrationsSection() {
                   <pre className="mcp-connect-cmd ai-snippet" translate="no">{out.snippet}</pre>
                   <CopyButton text={out.snippet} label={out.link ? undefined : out.action} testId="ai-copy" />
                 </>
+              )}
+              {recipe.id === 'claude-desktop' && isElectron() && (
+                <div className="ai-claude-one-click" data-testid="claude-desktop-one-click">
+                  <button type="button" className="ai-btn ai-btn-primary"
+                    disabled={!pairToken || !window.electronAPI?.installClaudeDesktopMcp}
+                    onClick={async () => {
+                      setClaudeInstall(null);
+                      setPickedAt(Date.now());
+                      try {
+                        const result = await window.electronAPI!.installClaudeDesktopMcp!(baseUrl, pairToken);
+                        setClaudeInstall(result);
+                      } catch (error) {
+                        setClaudeInstall({ ok: false, error: String((error as Error)?.message ?? error) });
+                      }
+                    }}>
+                    {t('settings.integrations.claudeOneClick', 'Connect Claude Desktop')}
+                  </button>
+                  {claudeInstall?.ok && (
+                    <p className="ai-status ai-status-ok" role="status">
+                      {t('settings.integrations.claudeInstalled', 'Claude Desktop config saved. Close and reopen Claude Desktop to finish connecting.')}
+                      {claudeInstall.configPath ? <><br /><code>{claudeInstall.configPath}</code></> : null}
+                    </p>
+                  )}
+                  {claudeInstall && !claudeInstall.ok && (
+                    <p className="ai-error" role="alert">{claudeInstall.error || t('settings.integrations.claudeInstallFailed', 'Could not configure Claude Desktop.')}</p>
+                  )}
+                </div>
               )}
               {fresh
                 ? <div className="ai-status ai-status-ok" data-testid="ai-connected">{t('settings.integrations.connected', '✓ {name} is connected.', { name: fresh.name })}</div>
