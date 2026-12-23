@@ -16828,5 +16828,11 @@
     "src": "8f570540",
     "at": "2026-12-03",
     "by": "fork:yueqihe@c192dd3"
+  },
+  "sidebar.tab.components": {
+    "state": "machine",
+    "src": "component-finder-20261223",
+    "at": "2026-12-23",
+    "by": "manual:chatgpt"
   }
 }
