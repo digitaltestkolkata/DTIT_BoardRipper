@@ -2803,5 +2803,6 @@
   "worklist.ticket.empty": "(leer)",
   "worklist.ticket.expand": "Ticketnotiz ausklappen",
   "worklist.ticket.label": "Ticketnotiz",
-  "worklist.ticket.placeholder": "Allgemeine Notiz zu dieser Arbeitsliste / diesem Ticket. Wird beim Verlassen gespeichert."
+  "worklist.ticket.placeholder": "Allgemeine Notiz zu dieser Arbeitsliste / diesem Ticket. Wird beim Verlassen gespeichert.",
+  "sidebar.tab.components": "Component Finder"
 }
