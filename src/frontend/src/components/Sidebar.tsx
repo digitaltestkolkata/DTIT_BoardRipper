@@ -5,6 +5,7 @@ import { LibraryPanel } from '../panels/LibraryPanel';
 import { SettingsPanel } from '../panels/SettingsPanel';
 import { ToolsPanel } from '../panels/ToolsPanel';
 import { AssistantPanel } from '../panels/AssistantPanel';
+import { ComponentEquivalentPanel } from '../panels/ComponentEquivalentPanel';
 import { HistoryPanel } from '../panels/HistoryPanel';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { DebugPanel } from '../panels/DebugPanel';
@@ -204,6 +205,11 @@ export function Sidebar() {
         <div style={{ display: activeTab === 'tools' ? 'flex' : 'none', flex: 1, minHeight: 0, flexDirection: 'column' }}>
           <PanelErrorBoundary label={t('sidebar.tab.tools', 'Tools')}>
             <ToolsPanel />
+          </PanelErrorBoundary>
+        </div>
+        <div style={{ display: activeTab === 'components' ? 'flex' : 'none', flex: 1, minHeight: 0, flexDirection: 'column' }}>
+          <PanelErrorBoundary label="Component Equivalent Finder">
+            <ComponentEquivalentPanel />
           </PanelErrorBoundary>
         </div>
         {activeTab === 'assistant' && (
