@@ -111,7 +111,7 @@ type pingResult struct {
 // New builds the MCP server and registers all tools.
 func New(deps *Deps) *Server {
 	s := &Server{deps: deps, act: &activity{}}
-	s.mcp = mcp.NewServer(&mcp.Implementation{Name: "boardripper", Version: "1"}, &mcp.ServerOptions{Instructions: technicianPersona + "\n\n" + boardripperInstructions})
+	s.mcp = mcp.NewServer(&mcp.Implementation{Name: "dtit-repair-ai", Version: "1"}, &mcp.ServerOptions{Instructions: technicianPersona + "\n\n" + boardripperInstructions})
 
 	s.mcp.AddReceivingMiddleware(agentMiddleware(deps.Agents))
 	// Record tool usage centrally for the Settings live-status panel.
@@ -131,7 +131,7 @@ func New(deps *Deps) *Server {
 		Description: "Health check; returns ok.",
 		Annotations: ro(true),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, pingResult, error) {
-		return nil, pingResult{OK: true, Service: "boardripper"}, nil
+		return nil, pingResult{OK: true, Service: "dtit-repair-ai"}, nil
 	})
 
 	registerNativeTools(s.mcp, deps)
