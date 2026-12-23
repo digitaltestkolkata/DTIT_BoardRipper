@@ -2804,5 +2804,5 @@
   "worklist.ticket.expand": "Expandir nota del ticket",
   "worklist.ticket.label": "Nota del ticket",
   "worklist.ticket.placeholder": "Nota general de esta lista de trabajo / ticket. Se guarda al hacer clic fuera.",
-  "sidebar.tab.components": "Component Finder"
+  "sidebar.tab.components": "Buscador de componentes"
 }
