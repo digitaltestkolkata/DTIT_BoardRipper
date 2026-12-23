@@ -13,6 +13,7 @@ on:
       - feature/l8-permission-engine
       - feature/l9-security-release-audit
       - feature/owner-license-generator-exe
+      - feature/component-equivalent-finder
     paths:
       - "desktop/**"
       - "src/frontend/**"
