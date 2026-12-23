@@ -25,11 +25,11 @@ describe('component equivalent comparison', () => {
     for (const key of Object.keys(specs) as (keyof typeof specs)[]) specs[key] = '1';
     const result = compareComponentSpecs(specs, specs, { pinoutVerified: true, packageVerified: true });
     expect(result.status).toBe('potential-match');
-    expect(result.reasons.join(' ')).toContain('not');
+    expect(result.reasons.join(' ')).toContain('Confirm all datasheet conditions');
   });
 
   it('creates search links only when a part number is provided', () => {
     expect(componentSearchUrls('')).toHaveLength(0);
-    expect(componentSearchUrls('AO4407A').some(item => item.label === 'Texas Instruments')).toBe(true);
+    expect(componentSearchUrls('AO4407A').some(item => item.label === 'TI Cross-Reference')).toBe(true);
   });
 });
