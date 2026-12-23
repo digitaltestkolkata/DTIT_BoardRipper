@@ -178,6 +178,10 @@ func TestServer_PingAndPdfSearch(t *testing.T) {
 	if err != nil || ping.IsError {
 		t.Fatalf("ping: err=%v isErr=%v", err, ping.IsError)
 	}
+	pingJSON, _ := json.Marshal(ping.StructuredContent)
+	if !contains(string(pingJSON), "dtit-repair-ai") {
+		t.Fatalf("ping service identifier should be dtit-repair-ai, got: %s", pingJSON)
+	}
 
 	res, err := sess.CallTool(context.Background(), &mcp.CallToolParams{
 		Name:      "pdf_search",
