@@ -124,14 +124,13 @@ export function compareComponentSpecs(
 export function componentSearchUrls(partNumber: string): Array<{ label: string; url: string }> {
   const q = partNumber.trim();
   if (!q) return [];
-  const encoded = encodeURIComponent(q);
   const exact = encodeURIComponent('"'+q+'"');
   return [
-    { label: 'Manufacturer datasheets (web search)', url: `https://www.google.com/search?q=${exact}+datasheet` },
-    { label: 'Texas Instruments', url: `https://www.ti.com/search?searchTerm=${encoded}` },
-    { label: 'DigiKey', url: `https://www.digikey.in/en/products/result?keywords=${encoded}` },
-    { label: 'Mouser', url: `https://www.mouser.in/c/?q=${encoded}` },
-    { label: 'LCSC', url: `https://www.lcsc.com/search?q=${encoded}` },
-    { label: 'onsemi', url: `https://www.onsemi.com/search?q=${encoded}` },
+    { label: 'TI Cross-Reference', url: 'https://www.ti.com/cross-reference-search/en-us' },
+    { label: 'DigiKey Cross Reference', url: 'https://www.digikey.com/en/help-support/products/cross-reference-tool' },
+    { label: 'LCSC Cross Reference', url: 'https://www.lcsc.com/tools/cross-reference' },
+    { label: 'onsemi Cross Reference', url: 'https://www.onsemi.com/products/product-services/cross-references' },
+    { label: 'Mouser Search Tools', url: 'https://www.mouser.com/en/searchtools/' },
+    { label: 'Search exact MPN + datasheet', url: `https://www.google.com/search?q=${exact}+datasheet` },
   ];
 }
