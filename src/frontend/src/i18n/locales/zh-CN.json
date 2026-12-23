@@ -2803,5 +2803,6 @@
   "worklist.ticket.empty": "（空）",
   "worklist.ticket.expand": "展开工单备注",
   "worklist.ticket.label": "工单备注",
-  "worklist.ticket.placeholder": "此工作清单/票证的一般说明。单击退出时已保存。"
+  "worklist.ticket.placeholder": "此工作清单/票证的一般说明。单击退出时已保存。",
+  "sidebar.tab.components": "元件替代查询"
 }

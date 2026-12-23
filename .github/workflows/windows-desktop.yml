@@ -13,6 +13,7 @@ on:
       - feature/l8-permission-engine
       - feature/l9-security-release-audit
       - feature/owner-license-generator-exe
+      - feature/component-equivalent-finder
     paths:
       - "desktop/**"
       - "src/frontend/**"
@@ -22,6 +23,7 @@ on:
       - "docs/L9_SECURITY_AUDIT.md"
   pull_request:
     branches:
+      - feature/owner-license-generator-exe
       - feature/p6.1-schematic-board-navigation
       - feature/p8-evidence-based-diagnosis
       - main
