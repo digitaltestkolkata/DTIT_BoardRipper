@@ -2803,5 +2803,6 @@
   "worklist.ticket.empty": "(empty)",
   "worklist.ticket.expand": "Expand ticket note",
   "worklist.ticket.label": "Ticket note",
-  "worklist.ticket.placeholder": "General note for this worklist / ticket. Saved when you click out."
+  "worklist.ticket.placeholder": "General note for this worklist / ticket. Saved when you click out.",
+  "sidebar.tab.components": "Component Finder"
 }
