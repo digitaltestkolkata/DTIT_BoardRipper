@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { IconExternalLink, IconSearch, IconShieldCheck } from '@tabler/icons-react';
-import { useT } from '../i18n/react';
 import {
   COMPONENT_SPEC_LABELS,
   EMPTY_COMPONENT_SPECS,
@@ -22,7 +21,7 @@ function SpecEditor({ title, value, onChange }: { title: string; value: Componen
           <input
             value={value[key]}
             onChange={event => onChange({ ...value, [key]: event.target.value })}
-            placeholder={key === 'package' ? 'e.g. SO-8' : key === 'pinout' ? 'e.g. G-D-S / pin 1=Gate' : 'Enter value; use same units on both sides'}
+            placeholder={key === 'package' ? 'e.g. SO-8' : key === 'pinout' ? 'e.g. G-D-S / pin 1=Gate' : 'Numeric value only; use the same unit on both sides'}
             spellCheck={false}
           />
         </label>
@@ -32,7 +31,6 @@ function SpecEditor({ title, value, onChange }: { title: string; value: Componen
 }
 
 export function ComponentEquivalentPanel() {
-  const t = useT();
   const [originalPart, setOriginalPart] = useState('');
   const [candidatePart, setCandidatePart] = useState('');
   const [manufacturer, setManufacturer] = useState('');
@@ -57,20 +55,20 @@ export function ComponentEquivalentPanel() {
     <div className="component-equivalent-panel" data-testid="component-equivalent-panel">
       <header className="ce-header">
         <div>
-          <h2>{t('componentEquivalent.title', 'Component Equivalent Finder')}</h2>
-          <p>{t('componentEquivalent.subtitle', 'Research alternative parts using manufacturer and distributor references, then compare datasheet specifications.')}</p>
+          <h2>Component Equivalent Finder</h2>
+          <p>Research alternatives through manufacturer and distributor cross-reference tools, then compare datasheet specifications.</p>
         </div>
         <IconShieldCheck size={26} aria-hidden="true" />
       </header>
 
       <section className="ce-card">
-        <h3>{t('componentEquivalent.search', 'Part number research')}</h3>
+        <h3>Part number research</h3>
         <label className="ce-field">
-          <span>{t('componentEquivalent.originalPart', 'Original component / MPN')}</span>
+          <span>Original component / MPN</span>
           <input value={originalPart} onChange={e => { setOriginalPart(e.target.value); resetComparison(); }} placeholder="e.g. AO4407A" spellCheck={false} />
         </label>
         <label className="ce-field">
-          <span>{t('componentEquivalent.manufacturer', 'Manufacturer (optional)')}</span>
+          <span>Manufacturer (optional)</span>
           <input value={manufacturer} onChange={e => setManufacturer(e.target.value)} placeholder="e.g. Alpha & Omega Semiconductor" />
         </label>
         <div className="ce-search-actions">
@@ -84,12 +82,12 @@ export function ComponentEquivalentPanel() {
       </section>
 
       <div className="ce-spec-grid">
-        <SpecEditor title={t('componentEquivalent.originalSpecs', 'Original part specifications')} value={original} onChange={v => { setOriginal(v); resetComparison(); }} />
-        <SpecEditor title={t('componentEquivalent.candidateSpecs', 'Alternative candidate specifications')} value={candidate} onChange={v => { setCandidate(v); resetComparison(); }} />
+        <SpecEditor title=Original part specifications value={original} onChange={v => { setOriginal(v); resetComparison(); }} />
+        <SpecEditor title=Alternative candidate specifications value={candidate} onChange={v => { setCandidate(v); resetComparison(); }} />
       </div>
 
       <section className="ce-card">
-        <h3>{t('componentEquivalent.evidence', 'Datasheet evidence and technician checks')}</h3>
+        <h3>Datasheet evidence and technician checks</h3>
         <label className="ce-field">
           <span>Original datasheet URL</span>
           <input value={originalSource} onChange={e => { setOriginalSource(e.target.value); resetComparison(); }} placeholder="https://manufacturer.com/datasheet.pdf" />
@@ -100,13 +98,13 @@ export function ComponentEquivalentPanel() {
         </label>
         <label className="ce-check"><input type="checkbox" checked={pinoutVerified} onChange={e => { setPinoutVerified(e.target.checked); resetComparison(); }} /> I checked the pin functions and pin numbering against both datasheets.</label>
         <label className="ce-check"><input type="checkbox" checked={packageVerified} onChange={e => { setPackageVerified(e.target.checked); resetComparison(); }} /> I checked package, dimensions and PCB footprint compatibility.</label>
-        <button type="button" className="ce-primary" onClick={() => setCompared(true)} disabled={!originalPart.trim() || !candidatePart.trim() || !/^https?:\/\//i.test(originalSource) || !/^https?:\/\//i.test(candidateSource)}>
-          Compare recorded specifications
-        </button>
         <label className="ce-field">
           <span>Alternative candidate MPN</span>
           <input value={candidatePart} onChange={e => { setCandidatePart(e.target.value); resetComparison(); }} placeholder="Enter candidate part number" spellCheck={false} />
         </label>
+        <button type="button" className="ce-primary" onClick={() => setCompared(true)} disabled={!originalPart.trim() || !candidatePart.trim() || !/^https:\/\//i.test(originalSource) || !/^https:\/\//i.test(candidateSource)}>
+          Compare recorded specifications
+        </button>
       </section>
 
       {compared && (
