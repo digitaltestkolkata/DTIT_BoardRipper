@@ -2804,5 +2804,5 @@
   "worklist.ticket.expand": "Развернуть заметку заказа",
   "worklist.ticket.label": "Заметка заказа",
   "worklist.ticket.placeholder": "Общая заметка к этому рабочему списку / заказу. Сохраняется, когда вы кликнете мимо.",
-  "sidebar.tab.components": "Component Finder"
+  "sidebar.tab.components": "Поиск компонентов"
 }
