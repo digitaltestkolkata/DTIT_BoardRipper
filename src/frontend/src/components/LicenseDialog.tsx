@@ -10,9 +10,11 @@ type TrialStatus = {
   plan?: string;
   offlineGraceUntil?: number;
   licenseStatus?: string;
+  features?: string[];
+  activationMode?: string;
 };
 
-type HardwareIdentity = {
+type InstallationIdentity = {
   status: string;
   fingerprint?: string;
   provider?: string;
@@ -46,7 +48,8 @@ function formatDate(value: number | null): string {
 export function LicenseDialog() {
   const [open, setOpen] = useState(false);
   const [trial, setTrial] = useState<TrialStatus | null>(null);
-  const [device, setDevice] = useState<HardwareIdentity | null>(null);
+  const [device, setDevice] = useState<InstallationIdentity | null>(null);
+  const [modes, setModes] = useState({ offlineAvailable: false, onlineAvailable: false });
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,9 +59,10 @@ export function LicenseDialog() {
     const api = window.electronAPI?.licensing;
     if (!api) return;
     try {
-      const [status, identity] = await Promise.all([api.getTrialStatus(), api.getHardwareIdentity()]);
+      const [status, identity, configuration] = await Promise.all([api.getTrialStatus(), api.getHardwareIdentity(), api.getConfiguration()]);
       setTrial(status);
       setDevice(identity);
+      setModes(configuration);
       if (status.status !== 'trial_active') setOpen(true);
     } catch {
       setError('Licensing service is unavailable in this application build.');
@@ -82,6 +86,26 @@ export function LicenseDialog() {
       }
     } catch {
       setError('Could not contact the licensing service. Check your internet connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+
+  const importOffline = async () => {
+    if (busy) return;
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const result = await window.electronAPI?.licensing?.importOfflineLicense();
+      if (!result || result.status !== 'activated') {
+        if (result?.status !== 'cancelled') setError(result?.message || ('Offline license import failed: ' + (result?.status || 'unknown') + '.'));
+      } else {
+        setNotice('Offline license imported and verified successfully.');
+        window.dispatchEvent(new Event('dtit:license-changed'));
+        await refresh();
+      }
+    } catch {
+      setError('Could not import the offline license file.');
     } finally {
       setBusy(false);
     }
@@ -115,12 +139,15 @@ export function LicenseDialog() {
             <div className="dtit-license-summary">
               <div><span>License status</span><strong>{trial?.status || 'Checking'}</strong></div>
               <div><span>Plan / trial</span><strong>{trial?.status === 'license_active' ? (trial.plan || 'Licensed') : trial ? `${trial.trialDays} days` : '—'}</strong></div>
-              <div><span>Trial expires</span><strong>{formatDate(trial?.expiresAt ?? null)}</strong></div>
+              <div><span>{trial?.status === 'license_active' ? 'License expires' : 'Trial expires'}</span><strong>{formatDate(trial?.expiresAt ?? null)}</strong></div>
               <div><span>Days remaining</span><strong>{trial?.remainingDays ?? '—'}</strong></div>
               {trial?.offlineGraceUntil && <div><span>Offline grace until</span><strong>{formatDate(trial.offlineGraceUntil)}</strong></div>}
+              {trial?.status === 'license_active' && <div><span>Activation mode</span><strong>{trial.activationMode === 'offline' ? 'Offline signed license' : 'Online activation'}</strong></div>}
             </div>
 
-            <div className="library-modal-field">
+            {trial?.status === 'license_active' && trial.features?.length ? <div className="library-modal-field"><span>Licensed features</span><div className="dtit-license-device"><code>{trial.features.join(' · ')}</code></div></div> : null}
+
+            {modes.onlineAvailable ? <div className="library-modal-field">
               <span>Activation key</span>
               <input
                 type="text"
@@ -131,14 +158,14 @@ export function LicenseDialog() {
                 onChange={(event) => setKey(event.target.value.toUpperCase())}
                 disabled={busy}
               />
-              <small>Enter the activation key issued by your DTIT administrator.</small>
-            </div>
+              <small>Enter the activation key issued by your DTIT administrator. This option requires the online licensing server.</small>
+            </div> : null}
 
             <div className="library-modal-field">
               <span>Device binding</span>
               <div className="dtit-license-device">
-                <strong>{device?.status === 'ok' ? 'TPM identity available' : 'TPM identity unavailable'}</strong>
-                <code>{device?.fingerprint || device?.message || device?.code || 'Not detected'}</code>
+                <strong>{device?.status === 'ok' ? 'Installation identity ready' : 'Installation identity unavailable'}</strong>
+                <code>{device?.fingerprint || (device?.code === 'installation_identity_unavailable' ? 'Windows secure storage is unavailable.' : device?.code === 'installation_identity_corrupt' ? 'Identity data is damaged. Contact DTIT support; do not delete it.' : device?.message || device?.code || 'Not detected')}</code>
                 {device?.fingerprint && <button type="button" onClick={() => void navigator.clipboard?.writeText(device.fingerprint!)}>Copy Device ID</button>}
               </div>
             </div>
@@ -151,13 +178,12 @@ export function LicenseDialog() {
 
             <div className="library-modal-actions">
               <button type="button" onClick={() => void refresh()} disabled={busy}>Refresh status</button>
+              <button type="button" onClick={() => void importOffline()} disabled={busy || device?.status !== 'ok'}>{busy ? 'Please wait…' : 'Import offline .dtitlic'}</button>
               <button type="button" onClick={() => setOpen(false)} disabled={busy}>Close</button>
-              <button type="button" className="library-modal-save" onClick={() => void activate()} disabled={busy || key.trim().length < 8 || device?.status !== 'ok'}>
-                {busy ? 'Activating…' : 'Activate license'}
-              </button>
+              {modes.onlineAvailable ? <button type="button" className="library-modal-save" onClick={() => void activate()} disabled={busy || key.trim().length < 8 || device?.status !== 'ok'}>{busy ? 'Activating…' : 'Activate online'}</button> : null}
             </div>
             <div className="dtit-license-footnote">
-              Device identity is used to bind the license to this PC. Activation requires an internet connection.
+              A software-backed P-256 installation identity binds this license to this installation. TPM is optional. {modes.offlineAvailable ? 'Offline signed license import is available and does not require a server or internet connection.' : 'Offline license verification is not configured in this build.'} {modes.onlineAvailable ? 'Online activation is also available.' : 'Online activation is disabled in this build.'}
             </div>
           </div>
         </div>
