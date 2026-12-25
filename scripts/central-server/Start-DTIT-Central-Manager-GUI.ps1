@@ -224,6 +224,7 @@ Add-ManagerButton 'Start License Server' 'license' 'Start-DTIT-License-Server.ps
 Add-ManagerButton 'Stop License Server' 'license' 'Stop-DTIT-License-Server.ps1'
 Add-ManagerButton 'Initialize License Server' 'license' 'Initialize-DTIT-License-Server-UI.ps1' -Dialog
 Add-ManagerButton 'Create Activation License' 'license' 'Issue-DTIT-Activation-License-UI.ps1' -Dialog
+Add-ManagerButton 'Open License Studio (Online / Offline)' 'license' 'Open-DTIT-License-Studio.ps1' -Dialog
 Add-ManagerButton 'Network Diagnostics' 'central' 'Get-DTIT-Central-Network.ps1'
 Add-ManagerButton 'Export Central TLS Certificate' 'central' 'Export-DTIT-Central-Certificate-UI.ps1' -Dialog
 Add-ManagerButton 'Trust Client Central Certificate' 'central' 'Install-DTIT-Central-Certificate-UI.ps1' -Dialog
