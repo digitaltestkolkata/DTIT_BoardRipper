@@ -18,6 +18,7 @@ import { IconStack2, IconHistory, IconFolder, IconHash, IconPin, IconPinFilled, 
 import { log } from '../store/log-store';
 import { fetchWithCloudRetry, readCloudError, formatCloudErrorToast } from '../store/fetch-with-cloud-retry';
 import { ObdSection } from '../components/ObdSection';
+import { LibraryAssetViewer } from '../components/LibraryAssetViewer';
 import { showSidebarTab } from '../components/Sidebar.utils';
 import { FolderLibraryChip, FolderLibraryEmptyState } from '../components/FolderLibraryControls';
 import { useT, useLanguage } from '../i18n/react';
@@ -257,6 +258,7 @@ export function LibraryPanel() {
     [viewMode, filesVersion],
   );
   const [localSearch, setLocalSearch] = useState('');
+  const [assetPreview, setAssetPreview] = useState<{ file: File; kind: 'bios' | 'image' } | null>(null);
   const [failedList, setFailedList] = useState<PdfIndexFailedEntry[] | null>(null);
   const [failedListLoading, setFailedListLoading] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -576,6 +578,14 @@ export function LibraryPanel() {
     databankStore.addToHistory(file);
     let pdfFailed: ((err: unknown) => void) | null = null;
     try {
+      // BIOS and image assets use a dedicated read-only viewer; never route
+      // firmware bytes into the board or PDF parser.
+      if (file.file_type === 'bios' || file.file_type === 'image') {
+        const asset = await databankStore.fetchFileBuffer(file);
+        setAssetPreview({ file: asset, kind: file.file_type });
+        log.ui.log(`Opened ${file.file_type} in the read-only Library viewer: ${file.filename}`);
+        return;
+      }
       // A board or PDF that is already cached opens without the folder —
       // which is the difference between "pick the folder again" once per
       // session and once per file.
@@ -1149,6 +1159,7 @@ export function LibraryPanel() {
   return (
     <div className="library-panel">
       {failedModal}
+      {assetPreview && <LibraryAssetViewer file={assetPreview.file} kind={assetPreview.kind} onClose={() => setAssetPreview(null)} />}
       {/* Tab strip (row 1) — the shared `icon-tab` cell also used by Settings:
           fixed-width cells, icon at a fixed spot, the open tab's name centred
           underneath. Tests locate tabs by data-library-tab, never by text. */}
@@ -3391,8 +3402,8 @@ function FileRow({ file, selected, indent, showPreview, hit = false, neighbour =
 }) {
   const t = useT();
   const lang = useLanguage();
-  const icon = file.file_type === 'board' ? 'B' : 'P';
-  const iconClass = file.file_type === 'board' ? 'library-icon-board' : 'library-icon-pdf';
+  const icon = file.file_type === 'board' ? 'B' : file.file_type === 'pdf' ? 'P' : file.file_type === 'bios' ? 'BIOS' : 'IMG';
+  const iconClass = file.file_type === 'board' ? 'library-icon-board' : file.file_type === 'pdf' ? 'library-icon-pdf' : file.file_type === 'bios' ? 'library-icon-bios' : 'library-icon-image';
   const previewEnabled = showPreview && databankStore.showPreviews;
 
   return (

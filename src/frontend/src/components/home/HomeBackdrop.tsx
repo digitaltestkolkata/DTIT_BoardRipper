@@ -37,6 +37,8 @@ import { sessionRant } from './rants';
 import { renderMarkdown } from './markdown';
 import instructionsMd from './instructions.md?raw';
 import { hdrTileUrl } from '../../renderer/hdr-selection-outline';
+import { CommandCenter } from './CommandCenter';
+import './command-center.css';
 
 /**
  * A sentence with markup inside it (a bold count, a `<code>` path, a button):
@@ -238,7 +240,7 @@ function Banner() {
   return (
     <header className="home-banner">
       {/* The retro BBS greeting stays English in every language, odd grammar included. */}
-      <h1 className="home-banner-title" translate="no">{'***WELCOME YOU TO BOARDRIPPER***'}</h1>
+      <h1 className="home-banner-title" translate="no">{'***WELCOME TO DTIT REPAIR AI***'}</h1>
       <p className="home-banner-rant">{sessionRant}</p>
     </header>
   );
@@ -1037,7 +1039,7 @@ function LibraryStats() {
   if (!backendAvailable) {
     return (
       <p className="home-card-empty">
-        {t('home.stats.backendUnreachable', 'Backend unreachable — library stats will appear once the BoardRipper server is back.')}
+        {t('home.stats.backendUnreachable', 'Backend unreachable — library stats will appear once the DTIT Repair AI server is back.')}
       </p>
     );
   }
@@ -1165,19 +1167,9 @@ function ShortcutList() {
 // ─────────────────────────────────────────────────────────────
 
 function Footer() {
-  const state = useUpdateState();
   return (
     <footer className="home-footer" translate="no">
-      BoardRipper {state.current_version} · AGPL-3.0 ·{' '}
-      <a
-        href="https://github.com/alexeyinwerp/boardripper"
-        target="_blank"
-        rel="noreferrer"
-        className="home-footer-link"
-        translate="no"
-      >
-        GitHub
-      </a>
+      DTIT Repair AI
     </footer>
   );
 }
@@ -1218,7 +1210,7 @@ function HomeLanguageCard() {
       <div className="ui-scale-full-hint">
         {lang === 'en'
           ? t('home.language.hintEn', 'The interface language. Part, net and file names stay as they are in the board file.')
-          : t('home.language.note', 'New: help make BoardRipper read well in your language. Open a board, right-click any text that reads wrong and choose “Correct this translation”.')}
+          : t('home.language.note', 'New: help make DTIT Repair AI read well in your language. Open a board, right-click any text that reads wrong and choose “Correct this translation”.')}
       </div>
     </div>
   );
@@ -1236,6 +1228,7 @@ export function HomeBackdrop() {
     <div className={`home-backdrop${visible ? '' : ' hidden'}`} aria-hidden={!visible}>
       <div className="home-backdrop-scroll">
         <div className="home-backdrop-inner">
+          <CommandCenter />
           <Banner />
           <div className="home-ui-scale-row">
             <HomeLanguageCard />

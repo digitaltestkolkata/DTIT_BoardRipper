@@ -45,17 +45,20 @@ function resolveBoardDbPath() {
 
 /** Spawn the backend. Caller owns the returned process (attach stdout/stderr/
  *  exit listeners; call stopBackend to tear it down). */
-function startBackend({ dataDir, libraryDir, staticDir, boardDbPath, port }) {
+function startBackend({ dataDir, libraryDir, staticDir, boardDbPath, port, features = [] }) {
   const env = {
     ...process.env,
     PORT: String(port),
     // Loopback only: the sidecar serves this app's own window, and the
     // library/file endpoints carry no auth of their own.
     BIND_HOST: '127.0.0.1',
+    DTIT_DEPLOYMENT_PROFILE: 'standalone',
     DATA_DIR: dataDir,
     LIBRARY_DIR: libraryDir || '',
     STATIC_DIR: staticDir,
     BOARDDB_PATH: boardDbPath,
+    DTIT_FEATURE_GATES_ENABLED: '1',
+    DTIT_FEATURES_JSON: JSON.stringify(Array.isArray(features) ? features : []),
   };
   return spawn(resolveBinaryPath(), [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 }
