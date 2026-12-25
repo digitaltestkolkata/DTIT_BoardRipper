@@ -20,6 +20,8 @@ on:
       - "desktop/**"
       - "src/frontend/**"
       - "src/backend/**"
+      - "scripts/license-server/**"
+      - "installer/**"
       - ".github/workflows/windows-desktop.yml"
       - "docs/licensing-build-configuration.md"
       - "docs/L9_SECURITY_AUDIT.md"
@@ -171,7 +173,7 @@ jobs:
             "desktop\\bin\\win32\\license-server.exe",
             "desktop\\bin\\win32\\license-keygen.exe",
             "desktop\\bin\\win32\\license-issue.exe",
-            "desktop\\bin\\win32\\license-issue.exe",
+            "desktop\\bin\\win32\\license-key-verify.exe",
             "desktop\\bin\\win32\\license-certgen.exe",
             "desktop\\webapp\\index.html",
             "Board Database\\boards.db"
