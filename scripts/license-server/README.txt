@@ -42,6 +42,14 @@ ACTIVATION KEY ISSUANCE (SERVER PC ONLY)
 7. Central Administration in the browser manages LAN accounts and Vault permissions; it is not the product-license issuer.
 
 
+UNIFIED SIGNING AUTHORITY (IMPORTANT)
+- DTIT Repair AI online activation tokens and offline .dtitlic files must be signed by the same Ed25519 identity trusted by the Client build.
+- The authoritative production private key is the existing C:\\ProgramData\\DTIT\\License\\signing-private.key on the Main Server PC.
+- In Owner License Studio, the Server / Owner signing key field defaults to that file. Keep it selected for offline .dtitlic generation.
+- The "Generate separate legacy key" button creates a DIFFERENT identity. Do not use that key for production DTIT Repair AI licenses or it will cause a public-key mismatch.
+- The matching public key is C:\\ProgramData\\DTIT\\License\\signing-public.der.b64. Copy only this public key into GitHub Actions secret DTIT_LICENSE_PUBLIC_KEY.
+- Rebuild the Client and Server packages after updating the secret. Do not replace the Server private key.
+
 KEY MISMATCH RECOVERY (NO PRIVATE KEY SHARING)
 1. On the Main Server PC, open Initialize DTIT License Server in the Central Server Manager.
 2. Run Initialize / Verify Setup if initial provisioning has not completed.
