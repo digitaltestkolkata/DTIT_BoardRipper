@@ -16,11 +16,13 @@ on:
       - feature/dtit-central-lan-p0
       - fix/combined-client-auth-bios-backend
       - feature/license-provisioning-cli
+      - feature/dtit-all-in-one-server-control-center
     paths:
       - "desktop/**"
       - "src/frontend/**"
       - "src/backend/**"
       - "scripts/license-server/**"
+      - "scripts/central-server/**"
       - "installer/**"
       - ".github/workflows/windows-desktop.yml"
       - "docs/licensing-build-configuration.md"
@@ -34,6 +36,9 @@ on:
       - "desktop/**"
       - "src/frontend/**"
       - "src/backend/**"
+      - "scripts/license-server/**"
+      - "scripts/central-server/**"
+      - "installer/**"
       - ".github/workflows/windows-desktop.yml"
   workflow_dispatch:
 
@@ -51,6 +56,25 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v5
+
+      - name: Validate Central Server Manager and activation UI PowerShell syntax
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $files = @(
+            "scripts/central-server/Start-DTIT-Central-Manager-GUI.ps1",
+            "scripts/license-server/Issue-DTIT-Activation-License-UI.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.ToString() }
+              throw "PowerShell syntax validation failed: $file"
+            }
+            Write-Host "PowerShell syntax valid: $file"
+          }
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
