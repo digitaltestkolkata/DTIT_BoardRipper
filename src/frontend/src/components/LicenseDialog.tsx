@@ -127,7 +127,10 @@ export function LicenseDialog() {
     try {
       const result = await window.electronAPI?.licensing?.activateLicense(key.trim());
       if (!result || result.status !== 'activated') {
-        setError(result?.message || 'Activation could not be completed.');
+        const serverCode = result?.message || result?.status || '';
+        setError(serverCode.includes('license_key_not_found')
+          ? 'Activation key not found in the active DTIT License Server database. The key may have been issued into a different/copied database. Ask the administrator to issue a new Online key from the Central Server Manager; your existing Offline signed license remains separate.'
+          : (result?.message || 'Activation could not be completed.'));
       } else {
         setNotice('License activated successfully.');
         setKey('');
@@ -232,7 +235,7 @@ export function LicenseDialog() {
               </div>
             </div>
 
-            {trial?.licenseStatus && licenseStatusMessage(trial.licenseStatus) && (
+            {trial?.status !== 'license_active' && trial?.licenseStatus && licenseStatusMessage(trial.licenseStatus) && (
               <div className="library-modal-message-err" role="alert">{licenseStatusMessage(trial.licenseStatus)}</div>
             )}
             {error && <div className="library-modal-message-err" role="alert">{error}</div>}
