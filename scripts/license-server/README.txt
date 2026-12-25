@@ -32,6 +32,39 @@ CLIENT PC CERTIFICATE TRUST
 4. Install the DTIT Repair AI Client. Set the License Server Address to https://<SERVER-COMPUTER-NAME>:8788 (for this server, https://MAX:8788).
 5. Confirm https://<stable-server-ip>:8788/health returns status=ok.
 
+ACTIVATION KEY ISSUANCE (SERVER PC ONLY)
+1. Open Start Menu > DTIT Central Server > Create DTIT Activation License.
+2. The tool derives the public key from the server-only private key and compares it with the public key embedded in this Client release.
+3. Issuance proceeds only when the verifier reports MATCHED and both SHA-256 fingerprints are shown. MISMATCH, missing configuration, or verifier errors abort issuance.
+4. Choose standard, professional, or enterprise; enter validity days (0 = perpetual) and maximum devices.
+5. The generated key is displayed once. The database stores only its SHA-256 hash.
+6. Blank installation fingerprint means first successful activation binds the license to that device. Device count is enforced by the license database.
+7. Central Administration in the browser manages LAN accounts and Vault permissions; it is not the product-license issuer.
+
+
+UNIFIED SIGNING AUTHORITY (IMPORTANT)
+- DTIT Repair AI online activation tokens and offline .dtitlic files must be signed by the same Ed25519 identity trusted by the Client build.
+- The authoritative production private key is the existing C:\\ProgramData\\DTIT\\License\\signing-private.key on the Main Server PC.
+- In Owner License Studio, the Server / Owner signing key field defaults to that file. Keep it selected for offline .dtitlic generation.
+- The "Generate separate legacy key" button creates a DIFFERENT identity. Do not use that key for production DTIT Repair AI licenses or it will cause a public-key mismatch.
+- The matching public key is C:\\ProgramData\\DTIT\\License\\signing-public.der.b64. Copy only this public key into GitHub Actions secret DTIT_LICENSE_PUBLIC_KEY.
+- Rebuild the Client and Server packages after updating the secret. Do not replace the Server private key.
+
+KEY MISMATCH RECOVERY (NO PRIVATE KEY SHARING)
+1. On the Main Server PC, open Initialize DTIT License Server in the Central Server Manager.
+2. Run Initialize / Verify Setup if initial provisioning has not completed.
+3. Click Copy Public Signing Key. This copies only ProgramData\\DTIT\\License\\signing-public.der.b64.
+4. In GitHub repository Settings > Secrets and variables > Actions, create/update DTIT_LICENSE_PUBLIC_KEY with that exact Base64 public key value.
+5. Do not change or regenerate signing-private.key. Never place it in GitHub, a Client PC, or chat.
+6. Run the Windows Desktop Build workflow again. Install the newly built LAN Server package and matching Client build; both must come from the same successful build run.
+7. On the Server PC, open Create Activation License and click Verify signing key. Proceed only when both fingerprints match and RESULT is MATCHED.
+8. If the public key was already set in the secret, compare its value locally with signing-public.der.b64; do not post either value publicly. A mismatch means the Client was built with a different signing identity.
+
+Existing installations keep their original signing key. Never regenerate a production signing key as a shortcut to fix a mismatch; doing so can invalidate existing activation licenses.
+
+KEY-PAIR RELEASE REQUIREMENT
+The server signing pair created during initialization must match the public key embedded in the Client build. The installer includes a verifier and the issuer script fails closed if the keys do not match. A build without DTIT_LICENSE_PUBLIC_KEY cannot issue activation licenses. Do not distribute activation keys until the actual Client build has been installed and tested.
+
 KEY SECURITY
 - Never copy signing-private.key or license-server-tls.key to a client PC, repository, build artifact, or chat.
 - Never put the private signing key in GitHub Actions secrets or variables.

@@ -18,10 +18,46 @@ foreach ($secretPath in @($PrivateKey,$TlsKey)) {
         throw "Private key ACL is not restricted: $secretPath. Run Initialize-DTIT-License-Server.ps1 as Administrator."
     }
 }
-if (Test-Path $PidFile) {
-    $old = 0; [void][int]::TryParse((Get-Content -Raw $PidFile),[ref]$old)
-    if ($old -gt 0 -and (Get-Process -Id $old -ErrorAction SilentlyContinue)) { throw "License Server already appears to be running (PID $old)." }
-    Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
+function Test-LicenseHealth {
+    $health = & curl.exe --silent --show-error --max-time 3 --cacert $Cert 'https://127.0.0.1:8788/health' 2>$null
+    return ($LASTEXITCODE -eq 0 -and $health -match '"status"\s*:\s*"ok"')
+}
+function Get-ExpectedLicenseProcesses {
+    return @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {
+        [string]::Equals([string]$_.ExecutablePath,[string]$Exe,[System.StringComparison]::OrdinalIgnoreCase)
+    })
+}
+# Idempotent start: adopt an existing verified DTIT process instead of reporting a
+# false duplicate-start error. Never trust a PID alone; confirm its executable path.
+if (Test-Path -LiteralPath $PidFile) {
+    $old = 0
+    [void][int]::TryParse((Get-Content -Raw $PidFile),[ref]$old)
+    if ($old -gt 0) {
+        $oldProcess = Get-CimInstance Win32_Process -Filter "ProcessId=$old" -ErrorAction SilentlyContinue
+        if ($oldProcess -and [string]::Equals([string]$oldProcess.ExecutablePath,[string]$Exe,[System.StringComparison]::OrdinalIgnoreCase)) {
+            if (Test-LicenseHealth) {
+                Write-Host "DTIT License Server is already healthy on HTTPS port 8788 (PID $old)." -ForegroundColor Green
+                exit 0
+            }
+            throw "DTIT License Server process $old exists but HTTPS health check failed. Review $LogRoot\license-server-error.log; no duplicate process was started."
+        }
+    }
+    # Stale PID file or PID reused by another executable: safe to discard the PID
+    # record, but never stop the unrelated process.
+    Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue
+}
+$existing = Get-ExpectedLicenseProcesses
+if ($existing.Count -gt 1) {
+    throw "Multiple DTIT License Server processes were found ($($existing.ProcessId -join ', ')). Stop duplicate instances before continuing."
+}
+if ($existing.Count -eq 1) {
+    $existingPid = [int]$existing[0].ProcessId
+    if (Test-LicenseHealth) {
+        Set-Content -LiteralPath $PidFile -Value $existingPid -NoNewline
+        Write-Host "DTIT License Server is already healthy on HTTPS port 8788 (PID $existingPid); PID tracking repaired." -ForegroundColor Green
+        exit 0
+    }
+    throw "DTIT License Server process $existingPid exists but HTTPS health check failed. Review $LogRoot\license-server-error.log; no duplicate process was started."
 }
 $env:DTIT_LICENSE_ADDR = '0.0.0.0:8788'
 $env:DTIT_LICENSE_DB = Join-Path $DataRoot 'dtit-licenses.db'

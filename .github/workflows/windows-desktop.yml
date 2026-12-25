@@ -15,10 +15,17 @@ on:
       - feature/owner-license-generator-exe
       - feature/dtit-central-lan-p0
       - fix/combined-client-auth-bios-backend
+      - feature/license-provisioning-cli
+      - feature/dtit-all-in-one-server-control-center
     paths:
       - "desktop/**"
       - "src/frontend/**"
       - "src/backend/**"
+      - "scripts/license-server/**"
+      - "docs/licensing-build-configuration.md"
+      - "src/backend/cmd/dtit-owner-license-generator/**"
+      - "scripts/central-server/**"
+      - "installer/**"
       - ".github/workflows/windows-desktop.yml"
       - "docs/licensing-build-configuration.md"
       - "docs/L9_SECURITY_AUDIT.md"
@@ -31,6 +38,9 @@ on:
       - "desktop/**"
       - "src/frontend/**"
       - "src/backend/**"
+      - "scripts/license-server/**"
+      - "scripts/central-server/**"
+      - "installer/**"
       - ".github/workflows/windows-desktop.yml"
   workflow_dispatch:
 
@@ -39,7 +49,7 @@ permissions:
 
 concurrency:
   group: windows-desktop-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-windows:
@@ -48,6 +58,33 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v5
+
+      - name: Validate Central Server Manager and activation UI PowerShell syntax
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $files = @(
+            "scripts/central-server/Start-DTIT-Central-Manager-GUI.ps1",
+            "scripts/license-server/Issue-DTIT-Activation-License-UI.ps1",
+            "scripts/license-server/Initialize-DTIT-License-Server-UI.ps1",
+            "scripts/license-server/Start-DTIT-License-Server.ps1",
+            "scripts/license-server/Backup-DTIT-Signing-Key.ps1",
+            "scripts/license-server/Restore-DTIT-Signing-Key.ps1",
+            "scripts/license-server/Signing-Key-Backup-Recovery-UI.ps1",
+            "scripts/license-server/Initialize-DTIT-License-Server.ps1",
+            "scripts/license-server/Open-DTIT-License-Studio.ps1",
+            "src/backend/cmd/dtit-owner-license-generator/Owner-License-Generator-UI.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.ToString() }
+              throw "PowerShell syntax validation failed: $file"
+            }
+            Write-Host "PowerShell syntax valid: $file"
+          }
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -99,6 +136,9 @@ jobs:
           try {
             $bytes = [Convert]::FromBase64String($env:DTIT_LICENSE_PUBLIC_KEY.Trim())
             if ($bytes.Length -ne 44) { throw "Unexpected DER/SPKI public key length." }
+            $sha = [System.Security.Cryptography.SHA256]::HashData($bytes)
+            $fingerprint = [Convert]::ToHexString($sha).ToLowerInvariant()
+            Write-Host "Client trust public-key SHA-256: $fingerprint"
           } catch {
             throw "DTIT_LICENSE_PUBLIC_KEY must contain the Base64 DER/SPKI public key from dtit-ed25519-public.der.b64."
           }
@@ -169,6 +209,8 @@ jobs:
             "desktop\\bin\\win32\\server.exe",
             "desktop\\bin\\win32\\license-server.exe",
             "desktop\\bin\\win32\\license-keygen.exe",
+            "desktop\\bin\\win32\\license-issue.exe",
+            "desktop\\bin\\win32\\license-key-verify.exe",
             "desktop\\bin\\win32\\license-certgen.exe",
             "desktop\\webapp\\index.html",
             "Board Database\\boards.db"
@@ -193,6 +235,8 @@ jobs:
           if (-not $installer) { throw "Standalone installer missing." }
           if (-not $client) { throw "LAN Client installer missing." }
           if (-not $server) { throw "LAN Server installer missing." }
+          $issuer = Get-ChildItem "desktop/out-installers" -Filter "DTIT-Central-Server-Setup-x64.exe" -File
+          if (-not $issuer) { throw "LAN Server installer missing (license issuer package check)." }
           Get-Item $portable.FullName, $installer.FullName, $client.FullName, $server.FullName | Format-Table Name, Length
 
       - name: Upload Windows downloads

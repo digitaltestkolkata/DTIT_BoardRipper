@@ -36,6 +36,31 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $protect = Join-Path $scriptDir 'Protect-DTIT-License-Key.ps1'
 & $protect -KeyPath $PrivateKey
 & $protect -KeyPath $TlsKey
+
+# Diagnose the exact production trust relationship without exposing private material.
+$Verifier = Join-Path $InstallRoot 'license-key-verify.exe'
+$ClientConfig = Join-Path $InstallRoot 'licensing-public-config.json'
+if ((Test-Path -LiteralPath $Verifier) -and (Test-Path -LiteralPath $ClientConfig)) {
+    $ClientPublic = (Get-Content -LiteralPath $ClientConfig -Raw | ConvertFrom-Json).publicKey
+    if (-not [string]::IsNullOrWhiteSpace([string]$ClientPublic)) {
+        $TempPublic = Join-Path ([IO.Path]::GetTempPath()) ('dtit-client-public-' + [guid]::NewGuid().ToString('N') + '.b64')
+        try {
+            [IO.File]::WriteAllText($TempPublic,[string]$ClientPublic,[Text.Encoding]::ASCII)
+            & $Verifier -private $PrivateKey -public $TempPublic
+            if ($LASTEXITCODE -ne 0) {
+                Write-Warning 'SIGNING KEY MISMATCH: this Server key does not match the Client trust key embedded in this installation. Do not issue or distribute activation licenses. Update DTIT_LICENSE_PUBLIC_KEY with signing-public.der.b64 from THIS Server, then rebuild matching Client and Server packages.'
+            } else {
+                Write-Host 'Signing identity verified: Server and Client trust keys match.' -ForegroundColor Green
+            }
+        } finally {
+            Remove-Item -LiteralPath $TempPublic -Force -ErrorAction SilentlyContinue
+        }
+    } else {
+        Write-Warning 'Client public key is empty. Configure DTIT_LICENSE_PUBLIC_KEY and rebuild.'
+    }
+} else {
+    Write-Warning 'Client trust configuration or verifier is missing. License activation cannot yet be verified.'
+}
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Cert).Hash
 Write-Host ''
 Write-Host 'DTIT License Server cryptographic material is provisioned.' -ForegroundColor Green
