@@ -15,10 +15,13 @@ on:
       - feature/owner-license-generator-exe
       - feature/dtit-central-lan-p0
       - fix/combined-client-auth-bios-backend
+      - feature/license-provisioning-cli
     paths:
       - "desktop/**"
       - "src/frontend/**"
       - "src/backend/**"
+      - "scripts/license-server/**"
+      - "installer/**"
       - ".github/workflows/windows-desktop.yml"
       - "docs/licensing-build-configuration.md"
       - "docs/L9_SECURITY_AUDIT.md"
@@ -169,6 +172,8 @@ jobs:
             "desktop\\bin\\win32\\server.exe",
             "desktop\\bin\\win32\\license-server.exe",
             "desktop\\bin\\win32\\license-keygen.exe",
+            "desktop\\bin\\win32\\license-issue.exe",
+            "desktop\\bin\\win32\\license-key-verify.exe",
             "desktop\\bin\\win32\\license-certgen.exe",
             "desktop\\webapp\\index.html",
             "Board Database\\boards.db"
@@ -193,6 +198,8 @@ jobs:
           if (-not $installer) { throw "Standalone installer missing." }
           if (-not $client) { throw "LAN Client installer missing." }
           if (-not $server) { throw "LAN Server installer missing." }
+          $issuer = Get-ChildItem "desktop/out-installers" -Filter "DTIT-Central-Server-Setup-x64.exe" -File
+          if (-not $issuer) { throw "LAN Server installer missing (license issuer package check)." }
           Get-Item $portable.FullName, $installer.FullName, $client.FullName, $server.FullName | Format-Table Name, Length
 
       - name: Upload Windows downloads
