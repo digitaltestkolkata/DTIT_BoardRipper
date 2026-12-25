@@ -41,6 +41,19 @@ ACTIVATION KEY ISSUANCE (SERVER PC ONLY)
 6. Blank installation fingerprint means first successful activation binds the license to that device. Device count is enforced by the license database.
 7. Central Administration in the browser manages LAN accounts and Vault permissions; it is not the product-license issuer.
 
+
+KEY MISMATCH RECOVERY (NO PRIVATE KEY SHARING)
+1. On the Main Server PC, open Initialize DTIT License Server in the Central Server Manager.
+2. Run Initialize / Verify Setup if initial provisioning has not completed.
+3. Click Copy Public Signing Key. This copies only ProgramData\\DTIT\\License\\signing-public.der.b64.
+4. In GitHub repository Settings > Secrets and variables > Actions, create/update DTIT_LICENSE_PUBLIC_KEY with that exact Base64 public key value.
+5. Do not change or regenerate signing-private.key. Never place it in GitHub, a Client PC, or chat.
+6. Run the Windows Desktop Build workflow again. Install the newly built LAN Server package and matching Client build; both must come from the same successful build run.
+7. On the Server PC, open Create Activation License and click Verify signing key. Proceed only when both fingerprints match and RESULT is MATCHED.
+8. If the public key was already set in the secret, compare its value locally with signing-public.der.b64; do not post either value publicly. A mismatch means the Client was built with a different signing identity.
+
+Existing installations keep their original signing key. Never regenerate a production signing key as a shortcut to fix a mismatch; doing so can invalidate existing activation licenses.
+
 KEY-PAIR RELEASE REQUIREMENT
 The server signing pair created during initialization must match the public key embedded in the Client build. The installer includes a verifier and the issuer script fails closed if the keys do not match. A build without DTIT_LICENSE_PUBLIC_KEY cannot issue activation licenses. Do not distribute activation keys until the actual Client build has been installed and tested.
 
