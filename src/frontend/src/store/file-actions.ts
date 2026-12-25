@@ -26,6 +26,9 @@ import { t } from '../i18n';
  */
 export async function openFolderFileFromCache(file: DatabankFile): Promise<boolean> {
   if (!databankStore.folderMode || folderLibrary.readable) return false;
+  // Only board and PDF bytes have corresponding caches. BIOS/images must
+  // always use their dedicated asset viewer and must never fall through to PDF.
+  if (file.file_type !== 'board' && file.file_type !== 'pdf') return false;
   const ms = file.mod_time_ms ?? file.mod_time * 1000;
 
   if (file.file_type === 'board') {
