@@ -63,7 +63,9 @@ jobs:
           $ErrorActionPreference = "Stop"
           $files = @(
             "scripts/central-server/Start-DTIT-Central-Manager-GUI.ps1",
-            "scripts/license-server/Issue-DTIT-Activation-License-UI.ps1"
+            "scripts/license-server/Issue-DTIT-Activation-License-UI.ps1",
+            "scripts/license-server/Initialize-DTIT-License-Server-UI.ps1",
+            "scripts/license-server/Start-DTIT-License-Server.ps1"
           )
           foreach ($file in $files) {
             $tokens = $null
