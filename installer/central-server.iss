@@ -34,6 +34,7 @@ Source: "..\desktop\bin\win32\server.exe"; DestDir: "{app}"; Flags: ignoreversio
 Source: "..\desktop\bin\win32\license-server.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\win32\license-keygen.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\win32\license-issue.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\desktop\bin\win32\license-key-verify.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\win32\license-certgen.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\boards.db"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\licensing-public-config.json"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
