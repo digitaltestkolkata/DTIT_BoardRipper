@@ -51,6 +51,20 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v5
 
+      - name: Validate Central Server Manager PowerShell syntax
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $file = "scripts/central-server/Start-DTIT-Central-Manager-GUI.ps1"
+          $tokens = $null
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.ToString() }
+            throw "Central Server Manager PowerShell syntax validation failed."
+          }
+          Write-Host "Central Server Manager PowerShell syntax is valid."
+
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
