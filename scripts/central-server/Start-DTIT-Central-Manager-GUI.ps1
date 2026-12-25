@@ -46,7 +46,7 @@ $title.ForeColor = [System.Drawing.Color]::FromArgb(248,250,252)
 $title.Location = New-Object System.Drawing.Point(0,2)
 $title.Size = New-Object System.Drawing.Size(600,36)
 $subtitle = New-Object System.Windows.Forms.Label
-$subtitle.Text = 'LAN administration • security • certificates • backup & recovery'
+$subtitle.Text = 'LAN administration - security - certificates - backup and recovery'
 $subtitle.ForeColor = [System.Drawing.Color]::FromArgb(148,163,184)
 $subtitle.Location = New-Object System.Drawing.Point(2,44)
 $subtitle.Size = New-Object System.Drawing.Size(700,24)
@@ -223,6 +223,7 @@ Add-ManagerButton 'Stop Central Server' 'central' 'Stop-DTIT-Central-Server.ps1'
 Add-ManagerButton 'Start License Server' 'license' 'Start-DTIT-License-Server.ps1'
 Add-ManagerButton 'Stop License Server' 'license' 'Stop-DTIT-License-Server.ps1'
 Add-ManagerButton 'Initialize License Server' 'license' 'Initialize-DTIT-License-Server-UI.ps1' -Dialog
+Add-ManagerButton 'Create Activation License' 'license' 'Issue-DTIT-Activation-License-UI.ps1' -Dialog
 Add-ManagerButton 'Network Diagnostics' 'central' 'Get-DTIT-Central-Network.ps1'
 Add-ManagerButton 'Export Central TLS Certificate' 'central' 'Export-DTIT-Central-Certificate-UI.ps1' -Dialog
 Add-ManagerButton 'Trust Client Central Certificate' 'central' 'Install-DTIT-Central-Certificate-UI.ps1' -Dialog
