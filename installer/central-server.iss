@@ -35,6 +35,9 @@ Source: "..\desktop\bin\win32\license-server.exe"; DestDir: "{app}"; Flags: igno
 Source: "..\desktop\bin\win32\license-keygen.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\win32\license-issue.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\win32\license-key-verify.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\desktop\bin\win32\DTIT-Owner-License-Generator.exe"; DestDir: "{app}\license\owner"; Flags: ignoreversion
+Source: "..\src\backend\cmd\dtit-owner-license-generator\Owner-License-Generator-UI.ps1"; DestDir: "{app}\license\owner"; Flags: ignoreversion
+Source: "..\scripts\license-server\Open-DTIT-License-Studio.ps1"; DestDir: "{app}\license"; Flags: ignoreversion
 Source: "..\desktop\bin\win32\license-certgen.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\boards.db"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\licensing-public-config.json"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
