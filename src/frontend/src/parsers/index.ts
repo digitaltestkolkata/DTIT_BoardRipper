@@ -42,6 +42,12 @@ export { getFormat, getAllFormats, getAllExtensions, getFileExtension } from './
 export { exportToBVR3 } from './export-bvr3';
 
 export async function parseBoardFile(buffer: ArrayBuffer, fileName?: string): Promise<BoardData> {
+  // Firmware/BIOS images are opaque binary assets, not BoardView documents.
+  // Never let extension fallback route .bin/.rom/.fd/.cap/.bios into a board parser.
+  const extension = fileName?.slice(fileName.lastIndexOf('.')).toLowerCase();
+  if (extension && ['.bin', '.rom', '.fd', '.cap', '.bios'].includes(extension)) {
+    throw new Error('This is a BIOS/firmware image. Open it from the Library using the read-only BIOS Viewer.');
+  }
   const header = new Uint8Array(buffer, 0, Math.min(512, buffer.byteLength));
   let fmt = detectFormat(header);
 
