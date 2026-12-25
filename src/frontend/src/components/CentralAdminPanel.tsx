@@ -11,7 +11,7 @@ const panel: CSSProperties = {
   background: '#020617bb', color: 'var(--text, #f8fafc)',
 };
 const card: CSSProperties = {
-  width: 'min(100%, 1050px)', maxHeight: '90vh', overflow: 'auto', padding: 22,
+  width: 'min(100%, 1280px)', height: 'min(92vh, 900px)', maxHeight: '92vh', overflow: 'hidden', padding: 20,
   borderRadius: 14, border: '1px solid var(--border, #475569)', background: 'var(--panel, #111827)',
   boxShadow: '0 24px 90px #0009', display: 'grid', gap: 16,
 };
@@ -20,6 +20,8 @@ const cell: CSSProperties = { padding: '8px 9px', borderBottom: '1px solid var(-
 
 export function CentralAdminPanel({ role }: { role: string }) {
   const [open,setOpen]=useState(false);
+  const [activeTab,setActiveTab]=useState<'overview'|'users'|'roles'|'vault'|'activity'>('overview');
+  const [serverHealth,setServerHealth]=useState<'checking'|'online'|'offline'>('checking');
   const [users,setUsers]=useState<AdminUser[]>([]);
   const [events,setEvents]=useState<AuditEvent[]>([]);
   const [auditUsername,setAuditUsername]=useState("");
@@ -51,6 +53,8 @@ export function CentralAdminPanel({ role }: { role: string }) {
   async function load() {
     setBusy(true); setError('');
     try {
+      const health = await fetch('/api/health',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(new Error('health'))).catch(()=>null);
+      setServerHealth(health?.status==='ok'?'online':'offline');
       const [ur,ar,rr,cr]=await Promise.all([
         fetch('/api/central/users',{cache:'no-store'}),
         fetch('/api/central/audit?limit=200',{cache:'no-store'}),
@@ -192,8 +196,54 @@ export function CentralAdminPanel({ role }: { role: string }) {
           <div style={{display:'flex',gap:8}}><button disabled={busy} onClick={()=>void load()}>Refresh</button><button onClick={()=>setOpen(false)}>Close</button></div>
         </header>
         <p style={{margin:0,fontSize:12,color:'var(--text-secondary, #9ca3af)'}}>Dynamic user accounts. The initial setup creates the owner account structure; additional Users can be added here. Disabling an account or resetting its password revokes all active sessions for that account.</p>
+        <div style={{display:'grid',gridTemplateColumns:'190px minmax(0,1fr)',gap:16,minHeight:0,flex:1,overflow:'hidden'}}>
+          <nav aria-label="Central Manager sections" style={{display:'grid',alignContent:'start',gap:6,padding:8,border:'1px solid #263449',borderRadius:12,background:'#0b1220'}}>
+            {([
+              ['overview','▦','Overview'],['users','♙','User Management'],['roles','◇','Roles & Permissions'],['vault','▤','Vault Access'],['activity','≋','Activity Logs']
+            ] as const).map(([id,icon,label])=><button key={id} type="button" onClick={()=>setActiveTab(id)} aria-current={activeTab===id?'page':undefined}
+              style={{display:'flex',alignItems:'center',gap:10,padding:'11px 12px',borderRadius:8,border:activeTab===id?'1px solid #2563eb':'1px solid transparent',background:activeTab===id?'#15315a':'transparent',color:activeTab===id?'#dbeafe':'#aab8ca',textAlign:'left',cursor:'pointer',fontWeight:activeTab===id?700:500}}>
+              <span style={{fontSize:17,width:20,textAlign:'center'}}>{icon}</span>{label}
+            </button>)}
+            <div style={{marginTop:12,padding:10,borderRadius:8,background:'#101c2d',fontSize:11,color:'#94a3b8'}}>
+              <div style={{fontWeight:800,color:'#cbd5e1',marginBottom:6}}>SERVER STATUS</div>
+              <div style={{display:'flex',alignItems:'center',gap:7,color:serverHealth==='online'?'#86efac':serverHealth==='offline'?'#fca5a5':'#fcd34d'}}>
+                <span style={{width:7,height:7,borderRadius:9,background:'currentColor'}}/>{serverHealth==='online'?'Online':serverHealth==='offline'?'Unavailable':'Checking'}
+              </div>
+              <div style={{marginTop:7,overflowWrap:'anywhere'}}>{window.location.host}</div>
+            </div>
+          </nav>
+          <main style={{minWidth:0,minHeight:0,overflow:'auto',paddingRight:4,display:'grid',alignContent:'start',gap:14}}>
+            {activeTab === 'overview' && <section style={{display:'grid',gap:14}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+                <div><div style={{fontSize:10,letterSpacing:1.5,color:'#60a5fa',fontWeight:800}}>SYSTEM OVERVIEW</div><h3 style={{margin:'5px 0',fontSize:20}}>Central Server Manager</h3><p style={{fontSize:12,color:'#94a3b8'}}>Manage server-authoritative accounts, permissions, Vault access and audit activity.</p></div>
+                <button disabled={busy} onClick={()=>void load()} style={{padding:'8px 12px',borderRadius:7,border:'1px solid #334155',background:'#172338',color:'#e2e8f0',cursor:'pointer'}}>↻ Refresh status</button>
+              </div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:10}}>
+                {[
+                  {label:'Server Health',value:serverHealth==='online'?'Online':serverHealth==='offline'?'Offline':'Checking',tone:serverHealth==='online'?'#4ade80':'#fbbf24'},
+                  {label:'User Accounts',value:String(users.length),tone:'#60a5fa'},
+                  {label:'Configured Roles',value:String(roles.length),tone:'#c084fc'},
+                  {label:'Audit Events',value:String(events.length),tone:'#fbbf24'}
+                ].map(item=><div key={item.label} style={{padding:16,border:'1px solid #263449',borderRadius:11,background:'linear-gradient(145deg,#111d30,#0b1220)'}}>
+                  <div style={{fontSize:11,color:'#94a3b8'}}>{item.label}</div><div style={{fontSize:25,fontWeight:800,color:item.tone,marginTop:7}}>{item.value}</div>
+                </div>)}
+              </div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:10}}>
+                {[
+                  {id:'users',title:'User Management',desc:'Create accounts, reset passwords and enable or disable users.'},
+                  {id:'roles',title:'Roles & Permissions',desc:'Configure role permissions and assign roles to accounts.'},
+                  {id:'vault',title:'Vault Access',desc:'Manage folder access rules and Vault folder structure.'},
+                  {id:'activity',title:'Activity Logs',desc:'Review server-recorded administrative and user activity.'}
+                ].map(item=><button key={item.id} type="button" onClick={()=>setActiveTab(item.id as typeof activeTab)} style={{padding:15,textAlign:'left',border:'1px solid #263449',borderRadius:10,background:'#101a2b',color:'#e2e8f0',cursor:'pointer'}}>
+                  <div style={{fontWeight:750,marginBottom:6}}>{item.title} <span style={{color:'#60a5fa'}}>→</span></div><div style={{fontSize:12,lineHeight:1.5,color:'#94a3b8'}}>{item.desc}</div>
+                </button>)}
+              </div>
+              <div style={{padding:13,border:'1px solid #854d0e',borderRadius:9,background:'#42200633',fontSize:12,color:'#fcd34d'}}>
+                OS-level service controls, license signing, certificate lifecycle and backup/restore are not exposed as web actions in this phase. They remain available through the verified server-side Start Menu tools until dedicated authenticated APIs and safeguards are implemented.
+              </div>
+            </section>}
         {error && <div role="alert" style={{padding:10,borderRadius:7,background:'#7f1d1d33',color:'#fca5a5',fontSize:12}}>{error}</div>}
-        <section style={{display:'grid',gap:8}}>
+        {activeTab === 'users' && <section style={{display:'grid',gap:8}}>
           <h3 style={{margin:0,fontSize:14}}>Accounts ({users.length})</h3>
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
             <input value={newUsername} onChange={e=>setNewUsername(e.target.value)} placeholder="New username" autoComplete="off" style={{flex:'1 1 160px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
@@ -212,8 +262,9 @@ export function CentralAdminPanel({ role }: { role: string }) {
               </tr>)}</tbody>
             </table>
           </div>
-        </section>
-        <section style={{display:'grid',gap:10}}>
+        </section>}
+        
+        {activeTab === 'roles' && <section style={{display:'grid',gap:10}}>
           <h3 style={{margin:0,fontSize:14}}>Custom roles & permissions</h3>
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
             <input value={roleName} disabled={editingRoleId!==null} onChange={e=>setRoleName(e.target.value)} placeholder="Role name (e.g. boardviewer)" style={{flex:'1 1 180px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
@@ -243,8 +294,9 @@ export function CentralAdminPanel({ role }: { role: string }) {
               </select>
             </div>)}
           </div>
-        </section>
-        <section style={{display:'grid',gap:10}}>
+        </section>}
+        
+        {activeTab === 'vault' && <section style={{display:'grid',gap:10}}>
           <h3 style={{margin:0,fontSize:14}}>Vault file & folder permissions</h3>
           <p style={{margin:0,fontSize:12,color:'#9ca3af'}}>Paths are relative to the server Vault root. Use * for the entire Vault. Deny rules override Allow rules. Inheritance applies to child folders and files.</p>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:7}}>
@@ -264,8 +316,9 @@ export function CentralAdminPanel({ role }: { role: string }) {
               <tbody>{aclRules.map(rule=><tr key={rule.id}><td style={cell}>{rule.subject_type}: {rule.subject_id}</td><td style={cell}>{rule.resource_path}</td><td style={cell}>{rule.permission}</td><td style={cell}>{rule.effect}</td><td style={cell}>{rule.inherit?'Yes':'No'}</td><td style={cell}><button disabled={busy} onClick={()=>void deleteACLRule(rule.id)}>Delete</button></td></tr>)}</tbody>
             </table>
           </div>
-        </section>
-        <section style={{display:'grid',gap:9}}>
+        </section>}
+        
+        {activeTab === 'vault' && <section style={{display:'grid',gap:9}}>
           <h3 style={{margin:0,fontSize:14}}>Vault folder management</h3>
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
             <input value={createFolder} onChange={e=>setCreateFolder(e.target.value)} placeholder="New folder path, e.g. Apple/MacBook" style={{flex:'1 1 260px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
@@ -281,8 +334,9 @@ export function CentralAdminPanel({ role }: { role: string }) {
             <button disabled={busy || !deleteFolder.trim()} onClick={()=>void folderAction('DELETE',{path:deleteFolder.trim()})}>Delete empty folder</button>
           </div>
           <small style={{color:'var(--text-secondary, #9ca3af)'}}>All paths are relative to the server Vault root. Folder deletion is allowed only when the folder is empty. Every operation is audited.</small>
-        </section>
-        <section style={{display:'grid',gap:8}}>
+        </section>}
+        
+        {activeTab === 'activity' && <section style={{display:'grid',gap:8}}>
           <h3 style={{margin:0,fontSize:14}}>Recent activity ({events.length})</h3>
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
             <input value={auditUsername} onChange={e=>setAuditUsername(e.target.value)} placeholder="Filter username" style={{flex:'1 1 130px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
@@ -298,8 +352,11 @@ export function CentralAdminPanel({ role }: { role: string }) {
               </tr>)}</tbody>
             </table>
           </div>
-        </section>
+        </section>}
+        
         <div style={{fontSize:11,color:'var(--text-secondary, #9ca3af)'}}>Audit entries are server-generated. This panel does not expose password hashes, session tokens, or file contents.</div>
+          </main>
+        </div>
       </section>
     </div>}
   </>;

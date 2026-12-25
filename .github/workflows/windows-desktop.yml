@@ -15,10 +15,13 @@ on:
       - feature/owner-license-generator-exe
       - feature/dtit-central-lan-p0
       - fix/combined-client-auth-bios-backend
+      - feature/central-server-manager-gui
     paths:
       - "desktop/**"
       - "src/frontend/**"
       - "src/backend/**"
+      - "scripts/central-server/**"
+      - "installer/central-server.iss"
       - ".github/workflows/windows-desktop.yml"
       - "docs/licensing-build-configuration.md"
       - "docs/L9_SECURITY_AUDIT.md"
@@ -27,6 +30,7 @@ on:
       - feature/p6.1-schematic-board-navigation
       - feature/p8-evidence-based-diagnosis
       - main
+      - fix/combined-client-auth-bios-backend
     paths:
       - "desktop/**"
       - "src/frontend/**"
@@ -48,6 +52,20 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v5
+
+      - name: Validate Central Server Manager PowerShell syntax
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $file = "scripts/central-server/Start-DTIT-Central-Manager-GUI.ps1"
+          $tokens = $null
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.ToString() }
+            throw "Central Server Manager PowerShell syntax validation failed."
+          }
+          Write-Host "Central Server Manager PowerShell syntax is valid."
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
