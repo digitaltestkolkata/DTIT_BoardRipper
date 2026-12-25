@@ -445,11 +445,8 @@ async function startBackendAndLoad() {
     log('ERROR', 'Backend sidecar failed to become healthy — disabling MCP');
     stopBackend(proc);
     startingProc = null;
-    const s = loadSettings();
-    s.mcpEnabled = false;
-    saveSettings(s);
     dialog.showErrorBox(
-      'DTIT Repair AI — MCP server failed to start',
+      'DTIT Repair AI — Backend failed to start',
       `The local server did not become healthy in time. MCP has been disabled.\n\nLog: ${LOG_FILE}`,
     );
     return false;
@@ -479,9 +476,6 @@ async function startBackendAndLoad() {
 async function handleUnexpectedExit() {
   if (crashRetries >= 3) {
     logFatal('Backend sidecar crashed repeatedly', new Error('Exceeded restart retries'));
-    const s = loadSettings();
-    s.mcpEnabled = false;
-    saveSettings(s);
     await loadStaticFile();
     return;
   }
@@ -489,12 +483,8 @@ async function handleUnexpectedExit() {
   const delayMs = 1000 * 3 ** (crashRetries - 1); // 1s, 3s, 9s
   log('INFO', `Backend sidecar crashed — retrying in ${delayMs}ms (attempt ${crashRetries}/3)`);
   await new Promise(r => setTimeout(r, delayMs));
-  // The user may have disabled MCP during the backoff (the stale page still
-  // shows the toggle); don't resurrect a backend they just turned off.
-  if (!loadSettings().mcpEnabled) {
-    log('INFO', 'MCP disabled during crash backoff — not restarting backend');
-    return;
-  }
+  // The local HTTP backend is a core standalone runtime, not an MCP
+  // preference. Always restore it after an unexpected process exit.
   await startBackendAndLoad();
 }
 
