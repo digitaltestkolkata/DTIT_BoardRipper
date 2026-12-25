@@ -108,8 +108,10 @@ $offline.Location = New-Object System.Drawing.Point(26,270)
 $offline.Size = New-Object System.Drawing.Size(500,24)
 $form.Controls.Add($offline)
 
-Add-Label "Owner signing key" 26 305 130 | Out-Null
-$signingKey = Add-TextBox 160 301 440
+Add-Label "Server / Owner signing key" 26 305 170 | Out-Null
+$signingKey = Add-TextBox 200 301 400
+$signingKey.Text = Join-Path $env:ProgramData "DTIT\License\signing-private.key"
+Add-Label "Use the same Server key as Client trust. Do not generate a second production key." 200 326 510 | Out-Null
 $keyBrowse = Add-Button "Browse…" 610 299 100
 $keyBrowse.Add_Click({
   $d = New-Object System.Windows.Forms.OpenFileDialog
@@ -133,7 +135,7 @@ $generate.FlatStyle = "Flat"
 $copy = Add-Button "Copy selected" 196 380 120
 $save = Add-Button "Export keys…" 326 380 120
 $clear = Add-Button "Clear results" 456 380 110
-$keygenButton = Add-Button "Generate Owner signing keys…" 576 380 134
+$keygenButton = Add-Button "Generate separate legacy key…" 576 380 134
 
 $results = New-Object System.Windows.Forms.ListBox
 $results.Location = New-Object System.Drawing.Point(26,425)
@@ -149,7 +151,7 @@ $warning = New-Object System.Windows.Forms.Label
 $warning.Location = New-Object System.Drawing.Point(26,650)
 $warning.Size = New-Object System.Drawing.Size(684,65)
 $warning.ForeColor = [System.Drawing.Color]::DarkRed
-$warning.Text = "SECURITY: Never distribute dtit-ed25519-private.key. Only the public key may be included in customer builds. Back up the private key securely."
+$warning.Text = "SECURITY: For DTIT Repair AI unified licensing, use ProgramData\\DTIT\\License\\signing-private.key. Never create a second production key. Never distribute any private key."
 $form.Controls.Add($warning)
 
 $keygenButton.Add_Click({
@@ -174,8 +176,8 @@ $keygenButton.Add_Click({
     $results.Items.Clear()
     [void]$results.Items.Add("PRIVATE KEY: $privatePath")
     [void]$results.Items.Add("PUBLIC KEY: $publicPath")
-    $status.Text = "Owner signing keys created. Private key ACL restricted to $identity."
-    [System.Windows.Forms.MessageBox]::Show("Keys created. Keep the private key secret. Only the public key may be included in customer builds.","DTIT Owner Keys","OK","Information") | Out-Null
+    $status.Text = "Separate legacy signing keys created. These do NOT match the DTIT Central Server key and must NOT be used for DTIT Repair AI production licenses."
+    [System.Windows.Forms.MessageBox]::Show("Separate legacy keys created. They are not the active DTIT Central Server signing identity. Use ProgramData\\DTIT\\License\\signing-private.key for unified DTIT Repair AI licensing.","DTIT Owner Keys","OK","Information") | Out-Null
   } catch {
     [System.Windows.Forms.MessageBox]::Show($_.Exception.Message,"DTIT Owner Keys — Error","OK","Error") | Out-Null
   }
