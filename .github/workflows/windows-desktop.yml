@@ -20,6 +20,8 @@ on:
       - "desktop/**"
       - "src/frontend/**"
       - "src/backend/**"
+      - "scripts/central-server/**"
+      - "installer/central-server.iss"
       - ".github/workflows/windows-desktop.yml"
       - "docs/licensing-build-configuration.md"
       - "docs/L9_SECURITY_AUDIT.md"
