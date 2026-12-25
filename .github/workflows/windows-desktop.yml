@@ -68,6 +68,9 @@ jobs:
             "scripts/license-server/Issue-DTIT-Activation-License-UI.ps1",
             "scripts/license-server/Initialize-DTIT-License-Server-UI.ps1",
             "scripts/license-server/Start-DTIT-License-Server.ps1",
+            "scripts/license-server/Backup-DTIT-Signing-Key.ps1",
+            "scripts/license-server/Restore-DTIT-Signing-Key.ps1",
+            "scripts/license-server/Signing-Key-Backup-Recovery-UI.ps1",
             "scripts/license-server/Initialize-DTIT-License-Server.ps1",
             "scripts/license-server/Open-DTIT-License-Studio.ps1",
             "src/backend/cmd/dtit-owner-license-generator/Owner-License-Generator-UI.ps1"
