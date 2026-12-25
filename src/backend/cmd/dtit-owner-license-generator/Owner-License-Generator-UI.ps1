@@ -5,7 +5,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
-$base = [AppDomain]::CurrentDomain.BaseDirectory
+$base = Split-Path -Parent $MyInvocation.MyCommand.Path
 $generator = Join-Path $base "DTIT-Owner-License-Generator.exe"
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "DTIT Repair AI — Owner License Generator"
@@ -54,7 +54,7 @@ $form.Controls.Add($sub)
 
 Add-Label "License database" 26 100 130 | Out-Null
 $db = Add-TextBox 160 96 440
-$db.Text = Join-Path $base "data\dtit-licenses.db"
+$db.Text = Join-Path $env:ProgramData "DTIT\License\dtit-licenses.db"
 $browse = Add-Button "Browse…" 610 94 100
 $browse.Add_Click({
   $d = New-Object System.Windows.Forms.OpenFileDialog
