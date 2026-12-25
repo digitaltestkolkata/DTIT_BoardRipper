@@ -262,7 +262,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
               </tr>)}</tbody>
             </table>
           </div>
-        </section></section>}
+        </section>}
         
         {activeTab === 'roles' && <section style={{display:'grid',gap:10}}>
           <h3 style={{margin:0,fontSize:14}}>Custom roles & permissions</h3>
@@ -294,7 +294,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
               </select>
             </div>)}
           </div>
-        </section></section>}
+        </section>}
         
         {activeTab === 'vault' && <section style={{display:'grid',gap:10}}>
           <h3 style={{margin:0,fontSize:14}}>Vault file & folder permissions</h3>
@@ -316,7 +316,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
               <tbody>{aclRules.map(rule=><tr key={rule.id}><td style={cell}>{rule.subject_type}: {rule.subject_id}</td><td style={cell}>{rule.resource_path}</td><td style={cell}>{rule.permission}</td><td style={cell}>{rule.effect}</td><td style={cell}>{rule.inherit?'Yes':'No'}</td><td style={cell}><button disabled={busy} onClick={()=>void deleteACLRule(rule.id)}>Delete</button></td></tr>)}</tbody>
             </table>
           </div>
-        </section></section>}
+        </section>}
         
         {activeTab === 'vault' && <section style={{display:'grid',gap:9}}>
           <h3 style={{margin:0,fontSize:14}}>Vault folder management</h3>
@@ -334,7 +334,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
             <button disabled={busy || !deleteFolder.trim()} onClick={()=>void folderAction('DELETE',{path:deleteFolder.trim()})}>Delete empty folder</button>
           </div>
           <small style={{color:'var(--text-secondary, #9ca3af)'}}>All paths are relative to the server Vault root. Folder deletion is allowed only when the folder is empty. Every operation is audited.</small>
-        </section></section>}
+        </section>}
         
         {activeTab === 'activity' && <section style={{display:'grid',gap:8}}>
           <h3 style={{margin:0,fontSize:14}}>Recent activity ({events.length})</h3>
@@ -352,7 +352,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
               </tr>)}</tbody>
             </table>
           </div>
-        </section></section>}
+        </section>}
         
         <div style={{fontSize:11,color:'var(--text-secondary, #9ca3af)'}}>Audit entries are server-generated. This panel does not expose password hashes, session tokens, or file contents.</div>
           </main>
