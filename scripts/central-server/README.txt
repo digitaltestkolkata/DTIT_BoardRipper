@@ -43,3 +43,24 @@ The initial release runs the server as a managed background process for the sign
       powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<install-folder>\scripts\Restore-DTIT-Central.ps1" -BackupPath "D:\DTIT-Backups\Central-Backup.zip" -ConfirmRestore
     Restore verifies every listed file hash before stopping the server. It retains the previous live data directory as a timestamped .pre-restore folder so rollback remains possible. After restore, verify the server health endpoint, user login, product license status, and Vault file hashes before allowing clients to reconnect.
     Do not restore an archive from an untrusted source. A backup contains sensitive authentication and TLS key material.
+
+
+15. GRAPHICAL CENTRAL SERVER MANAGER
+    Open "DTIT Central Server Manager" from the Windows Start Menu.
+    The native desktop window provides:
+      - Central Server and License Server TCP listener status with automatic refresh.
+      - Start / stop controls using the existing PID- and executable-path-validated scripts.
+      - LAN network diagnostics and hostname / certificate fingerprint information.
+      - Public TLS certificate export and explicit per-user certificate trust dialogs.
+      - Backup and restore dialogs using the existing manifest/hash verification and rollback scripts.
+      - License Server initialization and start / stop controls.
+      - A shortcut to the authenticated web administration page for User Management,
+        Roles & Permissions, Vault ACLs, and Activity Logs.
+    The manager does not read or display database contents, passwords, session tokens,
+    license signing private keys, or TLS private keys. Backup and restore remain elevated
+    operations and require explicit confirmation. Keep all private keys on the Server PC.
+
+    Product activation license issuance is intentionally not enabled in this manager build.
+    The License Server signing key must be verified against the public key embedded in
+    the client build before activation tokens can safely be issued. Do not issue or
+    distribute activation tokens until that trust relationship is verified.
