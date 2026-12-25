@@ -2,6 +2,13 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = New-Object Security.Principal.WindowsPrincipal($identity)
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  $arguments = '-NoProfile -STA -ExecutionPolicy Bypass -File "' + $PSCommandPath + '"'
+  Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $arguments
+  exit 0
+}
 
 $InstallRoot = Split-Path -Parent $PSScriptRoot
 $CentralScripts = Join-Path $InstallRoot 'scripts'
