@@ -28,6 +28,24 @@ $run = New-Object System.Windows.Forms.Button
 $run.Text = 'Initialize / Verify Setup'
 $run.Location = New-Object System.Drawing.Point(20,105)
 $run.Size = New-Object System.Drawing.Size(190,36)
+$copyPublic = New-Object System.Windows.Forms.Button
+$copyPublic.Text = 'Copy Public Signing Key'
+$copyPublic.Location = New-Object System.Drawing.Point(225,105)
+$copyPublic.Size = New-Object System.Drawing.Size(190,36)
+$copyPublic.Add_Click({
+  $publicPath = Join-Path $env:ProgramData 'DTIT\License\signing-public.der.b64'
+  if (-not (Test-Path -LiteralPath $publicPath)) {
+    [System.Windows.Forms.MessageBox]::Show('Public signing key is not available yet. Run Initialize / Verify Setup first.','DTIT License Server Setup','OK','Warning') | Out-Null
+    return
+  }
+  $publicValue = (Get-Content -LiteralPath $publicPath -Raw).Trim()
+  if ([string]::IsNullOrWhiteSpace($publicValue)) {
+    [System.Windows.Forms.MessageBox]::Show('Public signing key file is empty. Do not create licenses until setup is repaired.','DTIT License Server Setup','OK','Error') | Out-Null
+    return
+  }
+  [Windows.Forms.Clipboard]::SetText($publicValue)
+  [System.Windows.Forms.MessageBox]::Show('Public key copied. Paste it into GitHub Actions secret DTIT_LICENSE_PUBLIC_KEY. This is public key material only. Never copy or share signing-private.key. Rebuild the Client and Server installer after updating the secret.','DTIT License Server Setup','OK','Information') | Out-Null
+})
 $log = New-Object System.Windows.Forms.TextBox
 $log.Multiline = $true
 $log.ReadOnly = $true
@@ -72,5 +90,5 @@ $run.Add_Click({
     [System.Windows.Forms.MessageBox]::Show($_.Exception.Message,'DTIT License Server Setup Failed','OK','Error') | Out-Null
   } finally { $run.Enabled = $true }
 })
-$form.Controls.AddRange(@($title,$hint,$run,$log,$close))
+$form.Controls.AddRange(@($title,$hint,$run,$copyPublic,$log,$close))
 [void]$form.ShowDialog()
