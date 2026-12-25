@@ -33,6 +33,7 @@ Name: "{commonappdata}\DTIT\License\Logs"
 Source: "..\desktop\bin\win32\server.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\win32\license-server.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\win32\license-keygen.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\desktop\bin\win32\license-issue.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\win32\license-certgen.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\boards.db"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\licensing-public-config.json"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
@@ -47,6 +48,7 @@ Source: "..\scripts\license-server\README.txt"; DestDir: "{app}\license"; Flags:
 Name: "{group}\Start DTIT Central Server"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Start-DTIT-Central-Server.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\server.exe"
 Name: "{group}\Central Server Network Status"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Get-DTIT-Central-Network.ps1"""; WorkingDir: "{app}"
 Name: "{group}\Stop DTIT Central Server"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Stop-DTIT-Central-Server.ps1"""; WorkingDir: "{app}"
+Name: "{group}\Create DTIT Activation License"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\license\Issue-DTIT-Activation-License.ps1"""; WorkingDir: "{app}"
 Name: "{group}\Initialize DTIT License Server"; Filename: "powershell.exe"; Parameters: "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\license\Initialize-DTIT-License-Server-UI.ps1"""; WorkingDir: "{app}"
 Name: "{group}\Start DTIT License Server"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\license\Start-DTIT-License-Server.ps1"""; WorkingDir: "{app}"
 Name: "{group}\Export License Server Certificate"; Filename: "powershell.exe"; Parameters: "-NoProfile -STA -ExecutionPolicy Bypass -File ""{app}\license\Export-DTIT-License-Certificate-UI.ps1"""; WorkingDir: "{app}"
