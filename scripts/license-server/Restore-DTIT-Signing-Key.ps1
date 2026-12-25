@@ -18,7 +18,7 @@ $work=Join-Path $env:TEMP ('DTIT-Key-Restore-'+[guid]::NewGuid().ToString('N'));
 try{
   $kdf=New-Object Security.Cryptography.Rfc2898DeriveBytes($password,$salt,250000);$derived=$kdf.GetBytes(64);$kdf.Dispose()
   $hmac=New-Object Security.Cryptography.HMACSHA256 (,$derived[32..63]);$expected=$hmac.ComputeHash($body)
-  if(-not [Security.Cryptography.CryptographicOperations]::FixedTimeEquals($tag,$expected)){throw 'Backup integrity/authentication check failed. Wrong passphrase or modified backup.'}
+  $diff=0;for($i=0;$i -lt 32;$i++){$diff=$diff -bor ($tag[$i] -bxor $expected[$i])};if($diff -ne 0){throw 'Backup integrity/authentication check failed. Wrong passphrase or modified backup.'}
   $aes=[Security.Cryptography.Aes]::Create();$aes.KeySize=256;$aes.BlockSize=128;$aes.Mode='CBC';$aes.Padding='PKCS7';$aes.Key=$derived[0..31];$aes.IV=$iv
   $dec=$aes.CreateDecryptor();$plain=$dec.TransformFinalBlock($cipher,0,$cipher.Length);$dec.Dispose()
   $data=[Text.Encoding]::UTF8.GetString($plain)|ConvertFrom-Json
