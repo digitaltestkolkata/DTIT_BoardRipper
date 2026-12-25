@@ -159,14 +159,41 @@ jobs:
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "desktop\windows-installer.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
 
+      - name: Build separate LAN Client and LAN Server installers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $iscc = "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe"
+          $required = @(
+            "desktop\\out-win\\DTIT Repair AI-win32-x64\\DTIT Repair AI.exe",
+            "desktop\\bin\\win32\\server.exe",
+            "desktop\\bin\\win32\\license-server.exe",
+            "desktop\\bin\\win32\\license-keygen.exe",
+            "desktop\\bin\\win32\\license-certgen.exe",
+            "desktop\\webapp\\index.html",
+            "Board Database\\boards.db"
+          )
+          foreach ($path in $required) {
+            if (-not (Test-Path $path)) { throw "Required LAN packaging input missing: $path" }
+          }
+          New-Item -ItemType Directory -Force "desktop\\out-installers" | Out-Null
+          & $iscc "installer\\central-client.iss"
+          if ($LASTEXITCODE -ne 0) { throw "LAN Client installer compilation failed: $LASTEXITCODE" }
+          & $iscc "installer\\central-server.iss"
+          if ($LASTEXITCODE -ne 0) { throw "LAN Server installer compilation failed: $LASTEXITCODE" }
+
       - name: Verify build outputs
         shell: pwsh
         run: |
           $portable = Get-ChildItem "desktop/out-win" -Filter "DTIT-Repair-AI-Windows-x64-v*.zip" -File
           $installer = Get-ChildItem "desktop/out-win" -Filter "DTIT-Repair-AI-Standalone-Setup-x64-v*.exe" -File
+          $client = Get-ChildItem "desktop/out-installers" -Filter "DTIT-AI-REPAIR-Client-Setup-x64.exe" -File
+          $server = Get-ChildItem "desktop/out-installers" -Filter "DTIT-Central-Server-Setup-x64.exe" -File
           if (-not $portable) { throw "Portable ZIP missing." }
-          if (-not $installer) { throw "Windows installer missing." }
-          Get-Item $portable.FullName, $installer.FullName | Format-Table Name, Length
+          if (-not $installer) { throw "Standalone installer missing." }
+          if (-not $client) { throw "LAN Client installer missing." }
+          if (-not $server) { throw "LAN Server installer missing." }
+          Get-Item $portable.FullName, $installer.FullName, $client.FullName, $server.FullName | Format-Table Name, Length
 
       - name: Upload Windows downloads
         uses: actions/upload-artifact@v5
@@ -175,5 +202,7 @@ jobs:
           path: |
             desktop/out-win/DTIT-Repair-AI-Windows-x64-v*.zip
             desktop/out-win/DTIT-Repair-AI-Standalone-Setup-x64-v*.exe
+            desktop/out-installers/DTIT-AI-REPAIR-Client-Setup-x64.exe
+            desktop/out-installers/DTIT-Central-Server-Setup-x64.exe
           if-no-files-found: error
           retention-days: 30
