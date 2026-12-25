@@ -133,6 +133,9 @@ jobs:
           try {
             $bytes = [Convert]::FromBase64String($env:DTIT_LICENSE_PUBLIC_KEY.Trim())
             if ($bytes.Length -ne 44) { throw "Unexpected DER/SPKI public key length." }
+            $sha = [System.Security.Cryptography.SHA256]::HashData($bytes)
+            $fingerprint = [Convert]::ToHexString($sha).ToLowerInvariant()
+            Write-Host "Client trust public-key SHA-256: $fingerprint"
           } catch {
             throw "DTIT_LICENSE_PUBLIC_KEY must contain the Base64 DER/SPKI public key from dtit-ed25519-public.der.b64."
           }
