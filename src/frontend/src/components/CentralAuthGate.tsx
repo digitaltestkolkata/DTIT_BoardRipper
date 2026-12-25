@@ -110,15 +110,32 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     async function probe() {
-      if (window.location.protocol === 'file:') { setMode('local'); return; }
+      const requireCentralLogin = window.electronAPI?.centralClientMode === true;
+      if (window.location.protocol === 'file:') {
+        if (requireCentralLogin) {
+          setError('Central Client mode cannot run from a local file. Reconnect this Client to the configured Central Server.');
+          setMode('error');
+        } else {
+          setMode('local');
+        }
+        return;
+      }
       try {
         const response = await fetch('/api/central/setup/status', { cache: 'no-store' });
-        if (response.status === 404) { setMode('local'); return; }
+        if (response.status === 404) {
+          if (requireCentralLogin) throw new Error('This server does not expose the Central Authentication API. Update the Central Server before using this Client.');
+          setMode('local');
+          return;
+        }
         if (!response.ok) throw new Error(`Central server returned HTTP ${response.status}`);
         const contentType = response.headers.get('content-type') || '';
         // A frontend-only dev server may serve index.html for unknown /api routes.
         // Treat that fallback as local mode instead of blocking the UI on JSON parsing.
-        if (!contentType.toLowerCase().includes('application/json')) { setMode('local'); return; }
+        if (!contentType.toLowerCase().includes('application/json')) {
+          if (requireCentralLogin) throw new Error('The configured Central Server did not return its authentication status API.');
+          setMode('local');
+          return;
+        }
         const status = await response.json() as { configured: boolean };
         if (cancelled) return;
         window.__dtitCentralMode = true;
