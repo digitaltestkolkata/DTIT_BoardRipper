@@ -32,6 +32,17 @@ CLIENT PC CERTIFICATE TRUST
 4. Install the DTIT Repair AI Client. Set the License Server Address to https://<SERVER-COMPUTER-NAME>:8788 (for this server, https://MAX:8788).
 5. Confirm https://<stable-server-ip>:8788/health returns status=ok.
 
+ACTIVATION KEY ISSUANCE (SERVER PC ONLY)
+1. Open Start Menu > DTIT Central Server > Create DTIT Activation License.
+2. Approve the Windows administrator prompt.
+3. Choose standard, professional, or enterprise; enter validity days (0 = perpetual) and maximum devices.
+4. The generated key is displayed once. The database stores only its SHA-256 hash.
+5. Blank installation fingerprint means first successful activation binds the license to that device. Device count is enforced by the license database.
+6. Central Administration in the browser manages LAN accounts and Vault permissions; it is not the product-license issuer.
+
+IMPORTANT INTEGRATION LIMITATION
+The installed server currently generates its own Ed25519 signing pair during initialization, while Windows builds embed DTIT_LICENSE_PUBLIC_KEY from the build configuration. These keys must match for signed activation tokens to validate. Do not distribute newly issued keys until the embedded client public key is verified to match the server signing-public.der.b64. Per-server random signing keys are not automatically trusted by already-built clients. This must be resolved and tested in a dedicated release before production activation.
+
 KEY SECURITY
 - Never copy signing-private.key or license-server-tls.key to a client PC, repository, build artifact, or chat.
 - Never put the private signing key in GitHub Actions secrets or variables.
