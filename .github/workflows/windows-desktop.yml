@@ -15,6 +15,7 @@ on:
       - feature/owner-license-generator-exe
       - feature/dtit-central-lan-p0
       - fix/combined-client-auth-bios-backend
+      - feature/central-server-manager-gui
     paths:
       - "desktop/**"
       - "src/frontend/**"
@@ -27,6 +28,7 @@ on:
       - feature/p6.1-schematic-board-navigation
       - feature/p8-evidence-based-diagnosis
       - main
+      - fix/combined-client-auth-bios-backend
     paths:
       - "desktop/**"
       - "src/frontend/**"
