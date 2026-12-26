@@ -85,7 +85,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
   }
 
   async function createUser() {
-    if(newUsername.trim().length<3 || newPassword.length<12) { setError('Enter a username (at least 3 characters) and password (at least 12 characters).'); return; }
+    if(newUsername.trim().length<3 || (newPassword.length<4 || newPassword.length>14)) { setError('Enter a username (at least 3 characters) and password (at least 12 characters).'); return; }
     setBusy(true); setError('');
     try {
       const response=await fetch('/api/central/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:newUsername.trim(),password:newPassword})});
@@ -172,7 +172,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
 
   async function resetPassword(user:AdminUser) {
     const password=passwords[user.id] || '';
-    if(password.length<12) { setError('New passwords must contain at least 12 characters.'); return; }
+    if(password.length<4 || password.length>14) { setError('Passwords must contain 4 to 14 characters.'); return; }
     setBusy(true); setError('');
     try {
       const response=await fetch('/api/central/users/'+user.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
@@ -197,15 +197,15 @@ export function CentralAdminPanel({ role }: { role: string }) {
           <h3 style={{margin:0,fontSize:14}}>Accounts ({users.length})</h3>
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
             <input value={newUsername} onChange={e=>setNewUsername(e.target.value)} placeholder="New username" autoComplete="off" style={{flex:'1 1 160px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
-            <input type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Temporary password (12+ characters)" autoComplete="new-password" style={{flex:'1 1 240px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
+            <input type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Password (4–14 characters)" autoComplete="new-password" style={{flex:'1 1 240px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
             <button disabled={busy || !newUsername.trim() || newPassword.length<12} onClick={()=>void createUser()}>Create user</button>
           </div>
           <div style={{overflowX:'auto'}}>
             <table style={table}><thead><tr>{['Username','Role','Status','Reset password','Actions'].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead>
               <tbody>{users.map(u=><tr key={u.id}>
                 <td style={cell}>{u.username}</td><td style={cell}>{u.role}</td><td style={cell}>{u.enabled?'Enabled':'Disabled'}</td>
-                <td style={cell}>{u.role==='user' ? <div style={{display:'flex',gap:5,minWidth:220}}>
-                  <input type="password" value={passwords[u.id]||''} onChange={e=>setPasswords(old=>({...old,[u.id]:e.target.value}))} placeholder="12+ characters" style={{minWidth:0,width:'100%',padding:6,borderRadius:5,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
+                <td style={cell}>{<div style={{display:'flex',gap:5,minWidth:220}}>
+                  <input type="password" value={passwords[u.id]||''} onChange={e=>setPasswords(old=>({...old,[u.id]:e.target.value}))} placeholder="4–14 characters" style={{minWidth:0,width:'100%',padding:6,borderRadius:5,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
                   <button disabled={busy} onClick={()=>void resetPassword(u)}>Reset</button>
                 </div> : 'Managed by owner'}</td>
                 <td style={cell}>{u.role==='user' ? <button disabled={busy} onClick={()=>void setEnabled(u)}>{u.enabled?'Disable':'Enable'}</button> : 'Protected'}</td>
