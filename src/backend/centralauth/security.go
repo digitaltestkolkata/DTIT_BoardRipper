@@ -13,11 +13,11 @@ func (s *Store) SecuritySummary(ctx context.Context) (map[string]any,error) {
 	if err:=s.db.QueryRowContext(ctx,`SELECT COUNT(*) FROM central_audit WHERE occurred_at>=? AND action IN ('access_denied','license_denied')`,cutoff).Scan(&accessDenials); err!=nil { return nil,err }
 	if err:=s.db.QueryRowContext(ctx,`SELECT COUNT(*) FROM central_audit WHERE occurred_at>=? AND action IN (
 		'initial_setup','user_created','password_changed','role_created','role_permissions_updated',
-		'user_role_assigned','vault_acl_created','vault_acl_deleted','session_revoked',
+		'user_role_assigned','user_updated','vault_acl_created','vault_acl_deleted','session_revoked',
 		'user_sessions_revoked','audit_export'
 	)`,cutoff).Scan(&privilegedChanges); err!=nil { return nil,err }
 	rows,err:=s.db.QueryContext(ctx,`SELECT occurred_at,username,action,resource,result_code FROM central_audit
-		WHERE occurred_at>=? AND (action IN ('login_failed','access_denied','license_denied',
+		WHERE occurred_at>=? AND (action IN ('login_failed','access_denied','license_denied','vault_acl_effective_preview',
 		'initial_setup','user_created','password_changed','role_created','role_permissions_updated',
 		'user_role_assigned','vault_acl_created','vault_acl_deleted','session_revoked',
 		'user_sessions_revoked','audit_export'))
