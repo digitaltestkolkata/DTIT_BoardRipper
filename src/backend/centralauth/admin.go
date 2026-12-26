@@ -293,6 +293,7 @@ func (h *Handler) serveAdmin(w http.ResponseWriter,r *http.Request) {
 	if !ok || p.Role!=RoleSuperAdmin { http.Error(w,"forbidden",403); return }
 	if r.URL.Path=="/api/central/audit" { h.serveAuditCenter(w,r,p); return }
 	if r.URL.Path=="/api/central/security" { h.serveSecurityCenter(w,r); return }
+	if r.URL.Path=="/api/central/server/summary" { h.serveServerManagement(w,r); return }
 	if r.URL.Path=="/api/central/sessions" || strings.HasPrefix(r.URL.Path,"/api/central/sessions/") || strings.HasSuffix(r.URL.Path,"/sessions/revoke-all") {
 		h.serveActiveSessions(w,r,p)
 		return
