@@ -8,7 +8,7 @@ type ACLRule = { id:number; subject_type:string; subject_id:string; resource_pat
 type ACLDecision = { allowed:boolean; permission:string; resource_path:string; matched_rules:ACLRule[]; reason:string };
 type AuditEvent = { id: number; occurred_at: string; username: string; role: string; source_ip: string; action: string; resource: string; result_code: number };
 type AdminSession = { id:number; user_id:number; username:string; role:string; created_at:string; expires_at:string; current:boolean };
-type SecuritySummary = { window_hours:number; metrics:{login_failures:number;access_denials:number;privileged_changes:number}; policies:{password_min_length:number;password_max_length:number;session_lifetime_hours:number;login_throttle_threshold:number;login_throttle_window_minutes:number;login_throttle_storage:string;mfa_status:string;mfa_enforced:boolean}; recent_events:Array<{occurred_at:string;username:string;action:string;resource:string;result_code:number}> };
+type SecuritySummary = { window_hours:number; metrics:{login_failures:number;access_denials:number;privileged_actions:number}; policies:{password_min_length:number;password_max_length:number;session_lifetime_hours:number;login_throttle_threshold:number;login_throttle_window_minutes:number;login_throttle_storage:string;mfa_status:string;mfa_enforced:boolean}; recent_events:Array<{occurred_at:string;username:string;action:string;resource:string;result_code:number}> };
 
 const panel: CSSProperties = {
   position: 'fixed', zIndex: 21000, inset: 0, padding: 22, display: 'grid', placeItems: 'center',
@@ -452,7 +452,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
             <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:8}}>
               <div style={{padding:12,border:'1px solid var(--border, #334155)',borderRadius:8}}><small>Login failures</small><div style={{fontSize:24,fontWeight:700}}>{securitySummary.metrics.login_failures}</div></div>
               <div style={{padding:12,border:'1px solid var(--border, #334155)',borderRadius:8}}><small>Access denials</small><div style={{fontSize:24,fontWeight:700}}>{securitySummary.metrics.access_denials}</div></div>
-              <div style={{padding:12,border:'1px solid var(--border, #334155)',borderRadius:8}}><small>Privileged changes</small><div style={{fontSize:24,fontWeight:700}}>{securitySummary.metrics.privileged_changes}</div></div>
+              <div style={{padding:12,border:'1px solid var(--border, #334155)',borderRadius:8}}><small>Privileged actions</small><div style={{fontSize:24,fontWeight:700}}>{securitySummary.metrics.privileged_actions}</div></div>
             </div>
             <div style={{display:'grid',gap:6,padding:12,border:'1px solid var(--border, #334155)',borderRadius:8}}>
               <strong>Enforced policy signals</strong>
