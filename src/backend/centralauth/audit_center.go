@@ -1,6 +1,7 @@
 package centralauth
 
 import (
+	"database/sql"
 	"encoding/csv"
 	"fmt"
 	"net/http"
@@ -65,14 +66,13 @@ func (s *Store) queryAudit(ctxQuery auditQuery, limit, offset int) ([]map[string
 	defer rows.Close()
 	out:=make([]map[string]any,0)
 	for rows.Next() {
-		var id,userID int64
+		var id int64
 		var occurred,username,role,ip,action,resource string
-		var uidNull interface{}
+		var uid sql.NullInt64
 		var code int
-		if err:=rows.Scan(&id,&occurred,&uidNull,&username,&role,&ip,&action,&resource,&code); err!=nil { return nil,0,err }
-		if uid,ok:=uidNull.(int64); ok { userID=uid }
+		if err:=rows.Scan(&id,&occurred,&uid,&username,&role,&ip,&action,&resource,&code); err!=nil { return nil,0,err }
 		var safeUserID any
-		if userID!=0 { safeUserID=userID }
+		if uid.Valid { safeUserID=uid.Int64 }
 		out=append(out,map[string]any{"id":id,"occurred_at":occurred,"user_id":safeUserID,"username":username,"role":role,"source_ip":ip,"action":action,"resource":resource,"result_code":code})
 	}
 	return out,total,rows.Err()
