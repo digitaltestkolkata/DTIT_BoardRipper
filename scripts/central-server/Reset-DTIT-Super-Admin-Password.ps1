@@ -38,12 +38,11 @@ try {
     New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
     $backupPath = Join-Path $backupDir ('Central-pre-superadmin-recovery-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.zip')
     & $BackupScript -DestinationPath $backupPath
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $backupPath -PathType Leaf)) { throw 'Verified Central backup did not complete; recovery was not attempted.' }
+    if (-not (Test-Path -LiteralPath $backupPath -PathType Leaf)) { throw 'Verified Central backup did not complete; recovery was not attempted.' }
 
     $wasHealthy = Test-CentralHealth
     if ($wasHealthy) {
         & $StopScript
-        if ($LASTEXITCODE -ne 0) { throw 'Central Server stop operation failed; recovery was not attempted.' }
         $stoppedByThisRun = $true
     }
     $running = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {
@@ -97,7 +96,7 @@ try {
     }
 
     & $StartScript
-    if ($LASTEXITCODE -ne 0 -or -not (Test-CentralHealth)) { throw 'Password recovery completed, but Central Server did not pass its post-recovery HTTPS health check. Keep clients disconnected and inspect server logs.' }
+    if (-not (Test-CentralHealth)) { throw 'Password recovery completed, but Central Server did not pass its post-recovery HTTPS health check. Keep clients disconnected and inspect server logs.' }
     $stoppedByThisRun = $false
     Write-Host 'Super Admin password recovery and Central HTTPS health check completed.' -ForegroundColor Green
     Write-Host "Verified pre-recovery backup: $backupPath"
