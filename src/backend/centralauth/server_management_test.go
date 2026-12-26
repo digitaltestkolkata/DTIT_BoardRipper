@@ -11,6 +11,9 @@ func TestServerManagementSummaryDoesNotInventExternalHealth(t *testing.T) {
 	s,accounts:=testStore(t)
 	ctx:=context.Background()
 	testBootstrap(t,s,accounts)
+	// Bootstrap above installs a valid signed test entitlement. Remove it
+	// explicitly to exercise the unknown/missing-entitlement branch.
+	if _,err:=s.db.ExecContext(ctx,"DELETE FROM central_entitlement WHERE id=1"); err!=nil { t.Fatal(err) }
 	summary,err:=s.ServerManagementSummary(ctx)
 	if err!=nil { t.Fatal(err) }
 	central:=summary["central_service"].(map[string]any)
