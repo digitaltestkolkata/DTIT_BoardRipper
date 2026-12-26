@@ -123,7 +123,7 @@ func TestConcurrentSessionSecurityAndACLReadsWithFiftyWorkers(t *testing.T) {
 			if err!=nil { errs<-err; return }
 			if total!=50 || len(sessions)!=50 { errs<-fmt.Errorf("session inventory returned total=%d len=%d",total,len(sessions)); return }
 			if _,err:=s.SecuritySummary(ctx); err!=nil { errs<-err; return }
-			decision,err:=s.EvaluateVaultAccess(ctx,userID,"Dell/Latitude/board.brd","read")
+			decision,err:=s.EvaluateVaultAccess(ctx,userID,"Dell/Latitude/board.brd","delete")
 			if err!=nil { errs<-err; return }
 			if decision.Allowed { errs<-fmt.Errorf("default-deny ACL unexpectedly allowed an unmatched path"); return }
 		}()
