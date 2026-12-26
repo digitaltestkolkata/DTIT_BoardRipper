@@ -64,6 +64,7 @@ jobs:
             "scripts/central-server/Test-DTIT-Central-Backup.ps1",
             "scripts/central-server/Test-DTIT-Coordinated-Recovery.ps1",
             "scripts/central-server/Invoke-DTIT-Backup-Retention.ps1",
+            "scripts/central-server/Test-DTIT-Central-LAN-Concurrency.ps1",
             "scripts/central-server/Reset-DTIT-Super-Admin-Password.ps1",
             "scripts/license-server/Backup-DTIT-Signing-Key.ps1",
             "scripts/license-server/Restore-DTIT-Signing-Key.ps1",
