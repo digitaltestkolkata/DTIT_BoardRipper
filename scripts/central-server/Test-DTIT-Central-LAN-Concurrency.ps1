@@ -4,13 +4,15 @@ param(
     [ValidateRange(1,200)][int]$Concurrency = 50,
     [ValidateRange(1,100)][int]$RequestsPerClient = 5,
     [ValidateRange(1,60)][int]$TimeoutSeconds = 30,
-    [ValidateRange(0,100)][double]$MaxFailurePercent = 1
+    [ValidateRange(0,100)][double]$MaxFailurePercent = 1,
+    [ValidateLength(1,64)][string]$ClientId = $env:COMPUTERNAME,
+    [string]$EvidencePath
 )
 $ErrorActionPreference = 'Stop'
 $base = $BaseUrl.TrimEnd('/')
 $loginUri = "$base/api/central/login"
 
-Write-Warning 'This is a read-only simulated concurrency test from ONE LAN workstation. It does not prove 50 separate physical LAN clients.'
+if ($Concurrency -gt 1) { Write-Warning 'This run uses simulated workers on ONE LAN workstation; it does not prove separate physical LAN clients.' } else { Write-Host 'Distributed-client mode: one authenticated worker on this physical workstation.' }
 Write-Warning 'Use only against a maintenance-approved test/staging Central Server. Requests are authenticated as the supplied Super Admin and read bounded telemetry only.'
 $confirmation = Read-Host "Type RUN READ-ONLY LOAD TEST to continue against $base"
 if ($confirmation -cne 'RUN READ-ONLY LOAD TEST') { throw 'Load test cancelled. No requests were sent.' }
@@ -85,7 +87,10 @@ if ($latencies.Count -gt 0) {
 $failurePercent = if ($results.Count) { 100.0 * $failed.Count / $results.Count } else { 100.0 }
 $summary = [pscustomobject]@{
     target = $base
-    test_type = 'single_workstation_simulated_concurrency'
+    test_type = if ($Concurrency -eq 1) { 'single_physical_client' } else { 'single_workstation_simulated_concurrency' }
+    client_id = $ClientId
+    machine_name = $env:COMPUTERNAME
+    generated_utc = [DateTimeOffset]::UtcNow.ToString('o')
     concurrent_workers = $Concurrency
     requests_per_worker = $RequestsPerClient
     total_requests = $results.Count
@@ -98,9 +103,20 @@ $summary = [pscustomobject]@{
     latency_p95_ms = [Math]::Round($p95,2)
     latency_max_ms = [Math]::Round($max,2)
     status_counts = @($results | Group-Object status | ForEach-Object { [pscustomobject]@{status=$_.Name;count=$_.Count} })
-    note = 'Synthetic workers from one workstation; not a 50-device LAN acceptance test.'
+    note = if ($Concurrency -eq 1) { 'One physical workstation client; combine evidence from at least 50 distinct LAN PCs for distributed acceptance.' } else { 'Synthetic workers from one workstation; not a 50-device LAN acceptance test.' }
+    request_results = @($results | ForEach-Object { [pscustomobject]@{request=$_.request;endpoint=$_.endpoint;status=$_.status;latency_ms=$_.latency_ms;error=$_.error} })
 }
-$summary | Format-List
+$summary | Select-Object * -ExcludeProperty request_results | Format-List
+if (-not [string]::IsNullOrWhiteSpace($EvidencePath)) {
+    $evidence = [IO.Path]::GetFullPath($EvidencePath)
+    if (Test-Path -LiteralPath $evidence) { throw "Evidence file already exists; refusing to overwrite: $evidence" }
+    $evidenceParent = Split-Path -Parent $evidence
+    if (-not (Test-Path -LiteralPath $evidenceParent -PathType Container)) { New-Item -ItemType Directory -Force -Path $evidenceParent | Out-Null }
+    $json = $summary | ConvertTo-Json -Depth 8
+    $stream = [IO.File]::Open($evidence,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+    try { $bytes = [Text.UTF8Encoding]::new($false).GetBytes($json); $stream.Write($bytes,0,$bytes.Length); $stream.Flush($true) } finally { $stream.Dispose() }
+    Write-Host "Redacted client evidence written: $evidence" -ForegroundColor Green
+}
 if ($failed.Count -gt 0) {
     Write-Warning 'Failed request details (no tokens or response bodies are displayed):'
     $failed | Select-Object -First 20 client,request,endpoint,status,error | Format-Table -AutoSize
