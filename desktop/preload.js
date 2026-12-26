@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   central: {
     getUrl: () => ipcRenderer.invoke('central:get-url'),
     getConnectionStatus: () => ipcRenderer.invoke('central:get-connection-status'),
+    runDiagnostics: () => ipcRenderer.invoke('central:diagnostics'),
     discover: () => ipcRenderer.invoke('central:discover'),
     testUrl: (url) => ipcRenderer.invoke('central:test-url', url),
     setUrl: (url) => ipcRenderer.invoke('central:set-url', url),
