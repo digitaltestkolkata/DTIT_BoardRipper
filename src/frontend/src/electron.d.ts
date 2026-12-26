@@ -18,6 +18,7 @@ interface ElectronAPI {
   centralClientMode?: boolean;
   central?: {
     getUrl: () => Promise<string>;
+    getConnectionStatus: () => Promise<{ configured: boolean; hostname: string; online: boolean; lastSuccessAt: number | null; lastError: string | null; retryCount: number; nextRetryAt: number | null; networkChangedAt: number | null }>;
     discover: () => Promise<Array<{ host: string; url: string; message: string }>>;
     testUrl: (url: string) => Promise<{ ok: boolean; message: string }>;
     setUrl: (url: string) => Promise<boolean>;
