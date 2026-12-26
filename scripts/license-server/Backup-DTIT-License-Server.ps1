@@ -43,6 +43,7 @@ try{
  $payload=Join-Path $work 'License'
  New-Item -ItemType Directory -Force -Path $payload|Out-Null
  foreach($name in $required){Copy-Item -LiteralPath (Join-Path $root $name) -Destination (Join-Path $payload $name)}
+ foreach($sidecar in @('dtit-licenses.db-wal','dtit-licenses.db-shm','dtit-licenses.db-journal')){ $sidecarPath=Join-Path $root $sidecar; if(Test-Path -LiteralPath $sidecarPath -PathType Leaf){Copy-Item -LiteralPath $sidecarPath -Destination (Join-Path $payload $sidecar)} }
  $pubTmp=Join-Path $work 'signing-public.der.b64'
  & $verifier -private (Join-Path $payload 'signing-private.key') -public (Join-Path $payload 'signing-public.der.b64')
  if($LASTEXITCODE -ne 0){throw 'Production Ed25519 signing key pair verification failed.'}
