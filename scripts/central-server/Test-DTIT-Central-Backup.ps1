@@ -14,7 +14,7 @@ try {
         [long]$zipExpandedBytes = 0
         $manifestEntryFound = $false
         foreach ($entry in $zip.Entries) {
-            $name = ([string]$entry.FullName).Replace('\\','/')
+            $name = ([string]$entry.FullName).Replace('\','/')
             if ([string]::IsNullOrWhiteSpace($name) -or $name.StartsWith('/') -or $name -match '(^|/)\.\.(/|$)' -or $name.Contains(':')) { throw 'Backup ZIP contains an unsafe entry path.' }
             if (-not $name.StartsWith('Central/',[StringComparison]::OrdinalIgnoreCase)) { throw 'Backup ZIP contains an entry outside the Central data root.' }
             if (-not $zipPaths.Add($name)) { throw "Backup ZIP contains a duplicate entry: $name" }
@@ -45,10 +45,10 @@ try {
     $bootstrapSecret = $false
     foreach ($entry in $entries) {
         $relative = [string]$entry.path
-        if ([string]::IsNullOrWhiteSpace($relative) -or [IO.Path]::IsPathRooted($relative) -or $relative -match '(^|/)\.\.(/|$)' -or $relative.Contains(':') -or $relative.Contains('\\')) { throw 'Backup manifest contains an unsafe relative path.' }
+        if ([string]::IsNullOrWhiteSpace($relative) -or [IO.Path]::IsPathRooted($relative) -or $relative -match '(^|/)\.\.(/|$)' -or $relative.Contains(':') -or $relative.Contains('\')) { throw 'Backup manifest contains an unsafe relative path.' }
         if (-not $expectedPaths.Add($relative)) { throw "Backup manifest contains a duplicate path: $relative" }
         if ([string]$entry.sha256 -notmatch '^[A-Fa-f0-9]{64}$' -or [long]$entry.length -lt 0) { throw "Backup manifest metadata is invalid: $relative" }
-        $file = Join-Path $payload ($relative.Replace('/','\\'))
+        $file = Join-Path $payload ($relative.Replace('/','\'))
         if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Backup file missing: $relative" }
         $actual = Get-FileHash -LiteralPath $file -Algorithm SHA256
         $length = (Get-Item -LiteralPath $file).Length
