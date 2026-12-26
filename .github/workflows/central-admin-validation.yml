@@ -48,6 +48,10 @@ jobs:
         working-directory: src/backend
         run: go test ./... -count=1
 
+      - name: Race-enabled Central Auth regression tests
+        working-directory: src/backend
+        run: go test -race ./centralauth -count=1
+
       - name: Validate PowerShell syntax
         shell: pwsh
         run: |
