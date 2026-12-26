@@ -24,7 +24,7 @@ No VPN, Dynamic DNS, public relay, cloud tunnel, router port-forwarding or publi
 2. Added a Start Menu shortcut, "Test DTIT Central LAN", to the Central Server installer.
 3. Updated the License API firewall setup so TCP 8788 is scoped to `LocalSubnet` on all Windows profiles. This avoids a false lockout caused solely by a Public profile classification while retaining the LocalSubnet address restriction.
 4. Kept the Central API firewall scoped to `LocalSubnet`; it is not opened to arbitrary remote addresses.
-5. No database, Library, TLS certificate/key, license signing key, license DB or user account data is modified by the diagnostics script.
+5. Added a Go DNS-SD responder in Central Server mode for `_dtit-central._tcp.local`; it advertises only the canonical machine hostname, HTTPS port and protocol metadata (no IP address or credentials).\n6. Added Client-side mDNS query support and a **Find Server on LAN** action in Central Connection. Discovered candidates are not shown as usable until Electron HTTPS validation succeeds for `/api/health` with the existing trusted certificate.\n7. Added a LocalSubnet-only inbound UDP 5353 firewall rule for mDNS and included it in LAN diagnostics.\n8. Added Go unit coverage for DNS-SD response metadata.\n9. No database, Library, TLS certificate/key, license signing key, license DB or user account data is modified by discovery.
 
 ## Important implementation boundary
 
@@ -45,7 +45,7 @@ The next phase must also add network-change notifications and bounded reconnect/
 ## 50+ client acceptance tests
 
 - 50+ clients can resolve the certified server hostname on the same LAN.
-- Each client reaches TCP 8787 and, where required, TCP 8788.
+- Each client reaches TCP 8787 and, where required, TCP 8788.\n- UDP 5353 discovery works on approved wired and Wi-Fi segments without crossing guest/VLAN boundaries.\n- Discovery candidate is rejected when hostname TLS validation fails or `/api/health` is not healthy.
 - Client certificate validation succeeds without bypass flags.
 - Unauthenticated requests remain rejected and role permissions remain enforced.
 - A DHCP address change does not change the saved hostname identity.
@@ -57,4 +57,4 @@ The next phase must also add network-change notifications and bounded reconnect/
 
 ## Release gate
 
-Build and install the Server and Client from the same successful CI revision. Run a small pilot (one wired Client and one Wi-Fi Client), then load-test with 50+ clients before production rollout. The current commit is not a release artifact and does not establish that the 50+ concurrency target has passed.
+Build and install the Server and Client from the same successful CI revision. Run a small pilot (one wired Client and one Wi-Fi Client), then load-test with 50+ clients before production rollout. The current commits are not release artifacts and do not establish that mDNS has passed Windows network testing or that the 50+ concurrency target has passed.
