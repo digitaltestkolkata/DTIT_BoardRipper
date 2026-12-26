@@ -78,7 +78,7 @@ function Panel({ title, description, children, error, busy }: {
 }
 
 export function CentralAuthGate({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState<Mode>('checking');
+  const [mode, setMode] = useState<Mode>(window.electronAPI?.centralClientMode === true ? 'checking' : 'local');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -88,6 +88,10 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
   const [adminName, setAdminName] = useState('admin');
   const [adminPassword, setAdminPassword] = useState('');
   const [currentUser, setCurrentUser] = useState<CentralUser | null>(null);
+  const [showPasswordChange,setShowPasswordChange]=useState(false);
+  const [currentPassword,setCurrentPassword]=useState('');
+  const [newPassword,setNewPassword]=useState('');
+  const [confirmPassword,setConfirmPassword]=useState('');
 
   const expire = useCallback(() => {
     sessionStorage.removeItem(TOKEN_KEY);
@@ -112,6 +116,12 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
     let cancelled = false;
     async function probe() {
       const requireCentralLogin = window.electronAPI?.centralClientMode === true;
+      // Standalone installations never authenticate against a Central LAN server.
+      // Only the separately packaged Central Client opts into this gate.
+      if (!requireCentralLogin) {
+        setMode('local');
+        return;
+      }
       if (window.location.protocol === 'file:') {
         if (requireCentralLogin) {
           setError('Central Client mode cannot run from a local file. Reconnect this Client to the configured Central Server.');
@@ -176,8 +186,8 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
 
   async function submitSetup(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError('');
-    if (adminName.trim().length < 3 || adminPassword.length < 12) {
-      setError('Enter a Super Admin username (at least 3 characters) and password (at least 12 characters).'); setBusy(false); return;
+    if (adminName.trim().length < 3 || (adminPassword.length < 12 || adminPassword.length > 256)) {
+      setError('Enter a Super Admin username (at least 3 characters) and password (12 to 256 characters).'); setBusy(false); return;
     }
     // Bootstrap only the protected Super Admin. Regular users are created
     // later from Central Administration, so initial setup has no fixed
@@ -208,7 +218,7 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
   if (mode === 'error') return <Panel title="Server connection unavailable" description="The Central LAN server could not be reached. Check the server address, network connection and TLS certificate, then retry." error={error} busy={false}>
     <button style={{ ...inputStyle, cursor: 'pointer' }} onClick={() => { setError(''); setMode('checking'); window.location.reload(); }}>Retry connection</button>
   </Panel>;
-  if (mode === 'setup') return <Panel title="First-time server setup" description="Create your Super Admin account to initialize the server. After signing in, use Administration to add as many regular users as needed and configure their roles, permissions and Vault access. Activate the DTIT product license on this Windows Client first. Read the one-time bootstrap token from the server's local central-bootstrap.token file. The password must contain at least 12 characters." error={error} busy={busy}>
+  if (mode === 'setup') return <Panel title="First-time server setup" description="Create your Super Admin account to initialize the server. After signing in, use Administration to add as many regular users as needed and configure their roles, permissions and Vault access. Activate the DTIT product license on this Windows Client first. Read the one-time bootstrap token from the server's local central-bootstrap.token file. The password must contain 12 to 256 characters." error={error} busy={busy}>
     <form onSubmit={submitSetup} style={{ display: 'grid', gap: 13 }}>
       <Field label="One-time server bootstrap token" value={bootstrapToken} onChange={setBootstrapToken} password />
       <div style={{ padding: 12, borderRadius: 10, background: '#2563eb18', display: 'grid', gap: 10 }}>
@@ -219,7 +229,7 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
       <div style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border, #334155)', fontSize: 12, lineHeight: 1.6, color: 'var(--text-secondary, #9ca3af)' }}>
         No fixed user limit. Create and manage regular accounts after setup from the Super Admin Administration panel.
       </div>
-      <button disabled={busy || adminName.trim().length < 3 || adminPassword.length < 12 || !bootstrapToken.trim()} style={{ ...inputStyle, cursor: 'pointer', background: '#2563eb', border: 0, fontWeight: 700 }} type="submit">Create Super Admin account</button>
+      <button disabled={busy || adminName.trim().length < 3 || (adminPassword.length < 12 || adminPassword.length > 256) || !bootstrapToken.trim()} style={{ ...inputStyle, cursor: 'pointer', background: '#2563eb', border: 0, fontWeight: 700 }} type="submit">Create Super Admin account</button>
     </form>
   </Panel>;
   if (mode === 'login') return <Panel title="Sign in" description="Authenticate with your Central LAN account. Sessions expire automatically after 12 hours." error={error} busy={busy}>
@@ -234,6 +244,16 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
   return <><div style={{ position: 'fixed', zIndex: 10000, top: 8, right: 12, display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 8, background: '#111827ee', color: '#f8fafc', border: '1px solid #475569', fontSize: 11 }}>
     <span>{currentUser?.role === 'super_admin' ? 'SUPER ADMIN' : 'USER'} · {currentUser?.username}</span>
     {currentUser?.role === 'super_admin' && <><CentralAdminPanel role={currentUser.role} /><CentralNetworkDashboard /></>}
+    <button onClick={()=>setShowPasswordChange(v=>!v)} style={{border:0,borderRadius:5,padding:'5px 8px',cursor:'pointer'}}>Change password</button>
+    {showPasswordChange && <Panel title="Change password" description="Enter your current password and choose a new password (12–256 characters). Letters, numbers and symbols are supported." error={error} busy={busy}>
+      <form onSubmit={async e=>{e.preventDefault();if(newPassword.length<12||newPassword.length>256){setError('Password must contain 12 to 256 characters.');return;}if(newPassword!==confirmPassword){setError('New passwords do not match.');return;}setBusy(true);setError('');try{const response=await fetch('/api/central/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({current_password:currentPassword,new_password:newPassword})});if(!response.ok)throw new Error(await response.text()||'Password change failed.');setShowPasswordChange(false);setCurrentPassword('');setNewPassword('');setConfirmPassword('');expire();}catch(err){setError(err instanceof Error?err.message:'Password change failed.');}finally{setBusy(false);}}} style={{display:'grid',gap:12}}>
+        <Field label="Current password" value={currentPassword} onChange={setCurrentPassword} password />
+        <Field label="New password (12–256 characters)" value={newPassword} onChange={setNewPassword} password />
+        <Field label="Confirm new password" value={confirmPassword} onChange={setConfirmPassword} password />
+        <button disabled={busy||!currentPassword||newPassword.length<12||newPassword.length>256||!confirmPassword} type="submit" style={{...inputStyle,background:'#2563eb',border:0,fontWeight:700}}>Update password</button>
+        <button type="button" onClick={()=>setShowPasswordChange(false)}>Cancel</button>
+      </form>
+    </Panel>}
     <button onClick={() => void logout()} style={{ border: 0, borderRadius: 5, padding: '5px 8px', cursor: 'pointer' }}>Sign out</button>
   </div>{children}</>;
 }

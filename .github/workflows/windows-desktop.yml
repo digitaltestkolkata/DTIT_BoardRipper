@@ -20,6 +20,7 @@ on:
       - fix/license-studio-manager-offline-activation
       - feature/dtit-lan-only-50plus
       - feature/dtit-lan6-health-dashboard
+      - fix/standalone-no-central-login
     paths:
       - "desktop/**"
       - "src/frontend/**"
@@ -38,6 +39,7 @@ on:
       - feature/p8-evidence-based-diagnosis
       - main
       - feature/dtit-lan-only-50plus
+      - feature/dtit-lan6-health-dashboard
     paths:
       - "desktop/**"
       - "src/frontend/**"

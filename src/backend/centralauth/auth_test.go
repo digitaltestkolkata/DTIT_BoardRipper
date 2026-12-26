@@ -396,3 +396,16 @@ func TestDefaultUserRoleCanBeCustomizedButSuperAdminRoleIsProtected(t *testing.T
 		t.Fatal("Super Admin role must remain protected")
 	}
 }
+
+
+func TestAuthenticatedPasswordChangeRevokesSessions(t *testing.T) {
+ s,accounts:=testStore(t); ctx:=context.Background(); testBootstrap(t,s,accounts)
+ tokens:=make([]string,0,2)
+ for i:=0;i<2;i++ { token,_,err:=s.Login(ctx,"repair1",accounts[1].Password); if err!=nil { t.Fatal(err) }; tokens=append(tokens,token) }
+ userID,err:=s.dbUserID(ctx,"repair1"); if err!=nil { t.Fatal(err) }
+ if err:=s.ChangePassword(ctx,userID,"incorrect-current-password","New-Repair-Password-2026!"); err==nil { t.Fatal("incorrect current password accepted") }
+ if err:=s.ChangePassword(ctx,userID,accounts[1].Password,"New-Repair-Password-2026!"); err!=nil { t.Fatal(err) }
+ for _,token:=range tokens { if _,err:=s.Authenticate(ctx,token); err==nil { t.Fatal("password change did not revoke active session") } }
+ if _,_,err:=s.Login(ctx,"repair1","New-Repair-Password-2026!"); err!=nil { t.Fatal("new password failed:",err) }
+ if _,_,err:=s.Login(ctx,"repair1",accounts[1].Password); err==nil { t.Fatal("old password still accepted") }
+}

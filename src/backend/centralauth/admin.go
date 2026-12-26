@@ -3,6 +3,7 @@ package centralauth
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -189,7 +190,7 @@ func (s *Store) Entitlement(ctx context.Context) ([]string,int64,error) {
 
 func (s *Store) CreateUser(ctx context.Context, username, password string) (int64,error) {
 	if !validUsername(username) { return 0,fmt.Errorf("username must be 3-64 letters, numbers, dot, underscore or hyphen") }
-	if len(password)<12 || len(password)>256 { return 0,fmt.Errorf("password must contain 12 to 256 characters") }
+	if !validPassword(password) { return 0,fmt.Errorf("password must contain 12 to 256 characters") }
 	salt:=make([]byte,16)
 	if _,err:=rand.Read(salt); err!=nil { return 0,err }
 	hash:=append(salt,passwordHash(password,salt)...)
@@ -217,6 +218,20 @@ func (s *Store) ListUsers(ctx context.Context) ([]map[string]any,error) {
 		out=append(out,map[string]any{"id":id,"username":username,"role":role,"role_id":roleID,"enabled":enabled==1,"created_at":created})
 	}
 	return out,rows.Err()
+}
+
+func (s *Store) ChangePassword(ctx context.Context,id int64,currentPassword,newPassword string) error {
+	if id<=0 || !validPassword(newPassword) { return fmt.Errorf("password must contain 12 to 256 characters") }
+	var stored []byte
+	var enabled int
+	if err:=s.db.QueryRowContext(ctx,"SELECT password_hash,enabled FROM central_users WHERE id=?",id).Scan(&stored,&enabled); err!=nil { return err }
+	if enabled!=1 || len(stored)!=48 || subtle.ConstantTimeCompare(passwordHash(currentPassword,stored[:16]),stored[16:])!=1 { return ErrUnauthorized }
+	salt:=make([]byte,16); if _,err:=rand.Read(salt); err!=nil { return err }
+	hash:=append(salt,passwordHash(newPassword,salt)...)
+	tx,err:=s.db.BeginTx(ctx,nil); if err!=nil { return err }; defer tx.Rollback()
+	if _,err:=tx.ExecContext(ctx,"UPDATE central_users SET password_hash=? WHERE id=?",hash,id); err!=nil { return err }
+	if _,err:=tx.ExecContext(ctx,"UPDATE central_sessions SET revoked=1 WHERE user_id=?",id); err!=nil { return err }
+	return tx.Commit()
 }
 
 func (s *Store) UpdateUser(ctx context.Context,id int64,password string,enabled *bool) error {
@@ -344,7 +359,7 @@ func (h *Handler) serveAdmin(w http.ResponseWriter,r *http.Request) {
 		if raw,ok:=body["password"]; ok { if err:=json.Unmarshal(raw,&password); err!=nil { http.Error(w,"invalid password",400); return } }
 		var enabled *bool
 		if raw,ok:=body["enabled"]; ok { var v bool; if err:=json.Unmarshal(raw,&v); err!=nil { http.Error(w,"invalid enabled flag",400); return }; enabled=&v }
-		if password!="" && (len(password)<12 || len(password)>256) { http.Error(w,"password must contain 12 to 256 characters",400); return }
+		if password!="" && !validPassword(password) { http.Error(w,"password must contain 12 to 256 characters",400); return }
 		if err:=h.Store.UpdateUser(r.Context(),id,password,enabled); err!=nil { http.Error(w,err.Error(),400); return }
 		h.Store.Audit(r.Context(),p,clientIP(r),"user_updated",fmt.Sprintf("user:%d",id),200)
 		writeJSON(w,200,map[string]any{"updated":true,"sessions_revoked":true})

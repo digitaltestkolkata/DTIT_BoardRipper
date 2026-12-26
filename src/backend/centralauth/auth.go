@@ -204,6 +204,8 @@ func validUsername(v string) bool {
 	return true
 }
 
+func validPassword(password string) bool { return len(password) >= 12 && len(password) <= 256 }
+
 func passwordHash(password string, salt []byte) []byte {
 	return argon2.IDKey([]byte(password), salt, 3, 64*1024, 2, 32)
 }
@@ -223,7 +225,7 @@ func (s *Store) bootstrap(ctx context.Context, supplied, expected string, accoun
 		key := strings.ToLower(a.Username)
 		if !validUsername(a.Username) || seen[key] { return fmt.Errorf("invalid or duplicate username") }
 		seen[key] = true
-		if len(a.Password) < 12 || len(a.Password) > 256 { return fmt.Errorf("each password must contain 12 to 256 characters") }
+		if !validPassword(a.Password) { return fmt.Errorf("each password must contain 12 to 256 characters") }
 		switch a.Role {
 		case RoleSuperAdmin: admins++
 		case RoleUser:
@@ -384,6 +386,14 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.mu.Lock(); delete(h.failures,ip); h.mu.Unlock()
 		h.Store.Audit(r.Context(),p,ip,"login_success","/api/central/login",200)
 		writeJSON(w,200,map[string]any{"token":token,"token_type":"Bearer","expires_in":int(SessionLifetime.Seconds()),"user":p})
+	case "/api/central/password":
+		if r.Method != http.MethodPost { http.Error(w,"method not allowed",405); return }
+		p,ok:=FromContext(r.Context()); if !ok { http.Error(w,"unauthorized",401); return }
+		var req struct { CurrentPassword string `json:"current_password"`; NewPassword string `json:"new_password"` }
+		if err:=json.NewDecoder(http.MaxBytesReader(w,r.Body,4096)).Decode(&req); err!=nil { http.Error(w,"invalid request",400); return }
+		if err:=h.Store.ChangePassword(r.Context(),p.ID,req.CurrentPassword,req.NewPassword); err!=nil { http.Error(w,err.Error(),400); return }
+		h.Store.Audit(r.Context(),p,clientIP(r),"password_changed","/api/central/password",200)
+		writeJSON(w,200,map[string]any{"changed":true,"sessions_revoked":true})
 	case "/api/central/logout":
 		if r.Method != http.MethodPost { http.Error(w,"method not allowed",405); return }
 		p,ok:=FromContext(r.Context()); if !ok { http.Error(w,"unauthorized",401); return }
