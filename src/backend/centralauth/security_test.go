@@ -43,7 +43,8 @@ func TestSecurityCenterEndpointIsSuperAdminOnly(t *testing.T) {
 	if err!=nil { t.Fatal(err) }
 	userToken,_,err:=s.Login(ctx,"repair1",accounts[1].Password)
 	if err!=nil { t.Fatal(err) }
-	router:=NewHandler(s,"setup-secret").Middleware(NewHandler(s,"setup-secret"))
+	h:=NewHandler(s,"setup-secret")
+	router:=h.Middleware(h)
 	call:=func(token string)*httptest.ResponseRecorder {
 		req:=httptest.NewRequest(http.MethodGet,"/api/central/security",nil)
 		req.Header.Set("Authorization","Bearer "+token)
