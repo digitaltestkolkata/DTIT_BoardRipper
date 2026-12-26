@@ -150,6 +150,43 @@ func Open(dataDir string) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
+
+// HealthSummary returns redacted operational aggregates for the Super Admin
+// dashboard. It never returns session identifiers, token hashes, or source IPs.
+func (s *Store) HealthSummary(ctx context.Context, window time.Duration) (map[string]any, error) {
+	if window <= 0 || window > time.Hour { window = 15 * time.Minute }
+	cutoff := time.Now().UTC().Add(-window).Format(time.RFC3339Nano)
+	var active, recent, failures int64
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM central_sessions
+		JOIN central_users ON central_users.id=central_sessions.user_id
+		WHERE central_sessions.revoked=0 AND central_users.enabled=1 AND central_sessions.expires_at>?`,
+		time.Now().UTC().Format(time.RFC3339Nano)).Scan(&active); err != nil { return nil, err }
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM central_audit
+		WHERE occurred_at>=? AND result_code>=200 AND result_code<400 AND action='login_success'`, cutoff).Scan(&recent); err != nil { return nil, err }
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM central_audit
+		WHERE occurred_at>=? AND (result_code=401 OR action='login_failed')`, cutoff).Scan(&failures); err != nil { return nil, err }
+	rows, err := s.db.QueryContext(ctx, `SELECT occurred_at, action, result_code FROM central_audit
+		WHERE occurred_at>=? ORDER BY id DESC LIMIT 10`, cutoff)
+	if err != nil { return nil, err }
+	defer rows.Close()
+	events := make([]map[string]any, 0, 10)
+	for rows.Next() {
+		var at, action string
+		var code int
+		if err := rows.Scan(&at, &action, &code); err != nil { return nil, err }
+		events = append(events, map[string]any{"occurred_at": at, "action": action, "result_code": code})
+	}
+	if err := rows.Err(); err != nil { return nil, err }
+	return map[string]any{
+		"active_sessions": active,
+		"recent_authenticated_activity": recent,
+		"recent_auth_failures": failures,
+		"window_minutes": int(window.Minutes()),
+		"recent_events": events,
+	}, nil
+}
+
+
 func (s *Store) Configured(ctx context.Context) (bool, error) {
 	// First-run setup is complete once the protected Super Admin exists.
 	// Regular users are created later from the Server Manager; there is no
