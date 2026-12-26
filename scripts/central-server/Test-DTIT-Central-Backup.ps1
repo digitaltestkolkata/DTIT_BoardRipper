@@ -55,7 +55,10 @@ try {
         if ($actual.Hash -ne $entry.sha256 -or $length -ne [long]$entry.length) { throw "Backup integrity check failed: $relative" }
         $totalBytes += $length
         if ($totalBytes -gt 100GB) { throw 'Expanded backup exceeds the 100 GB safety limit.' }
-        if ($relative -match '\.(db|sqlite|sqlite3)
+        if ($relative -match '\.(db|sqlite|sqlite3)$') { $databaseFiles++ }
+        if ($relative -eq 'central-auth.db') { $centralAuthDatabase = $true }
+        if ($relative -match '^Vault/') { $vaultFiles++ }
+        if ($relative -eq 'central-server.crt') { $tlsCertificate = $true }
         if ($relative -eq 'central-server.key') { $tlsPrivateKey = $true }
         if ($relative -eq 'central-bootstrap.token') { $bootstrapSecret = $true }
     }
