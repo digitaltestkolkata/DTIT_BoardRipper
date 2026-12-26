@@ -95,7 +95,7 @@ func TestRevokeAllUserSessionsIsSuperAdminOnlyAndAudited(t *testing.T) {
 	if events!=1 { t.Fatalf("expected one audited revoke-all event, got %d",events) }
 }
 
-func TestConcurrentSessionSecurityAndACLReadsAtFiftyClients(t *testing.T) {
+func TestConcurrentSessionSecurityAndACLReadsWithFiftyWorkers(t *testing.T) {
 	s,accounts:=testStore(t)
 	ctx:=context.Background()
 	testBootstrap(t,s,accounts)
