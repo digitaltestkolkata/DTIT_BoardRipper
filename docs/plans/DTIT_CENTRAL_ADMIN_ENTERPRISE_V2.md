@@ -170,9 +170,23 @@ Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain 
 ### P6 — Server Management (read-only implementation committed; verification pending)
 
 - Added a Super Admin-only server summary using the existing Central health queries, setup state and locally stored product entitlement.
+- Integrated the existing `/api/admin/network/health` dashboard for runtime, scanner, service and client telemetry.
 - Displays Central API/database availability only when the authenticated summary request and its database queries succeed.
 - Displays entitlement plan, expiry and normalized feature list without exposing license IDs, device fingerprints, keys or tokens.
-- License API, TLS identity and network-binding probes are explicitly reported as unknown because no authoritative probe is exposed by this subsystem.
+- License API, TLS identity and network-binding probes remain unknown unless an authoritative service probe reports otherwise.
 - No service restart, host/network reconfiguration, certificate operation or License API protocol change is introduced.
 
 Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain pending. P6 is not declared complete until those gates pass.
+
+### P7 — Backup & Recovery (Central archive preview committed; cross-service recovery incomplete)
+
+- Audited the existing Central backup/restore scripts and documented their scope in the administration UI.
+- Added a read-only backup verifier that validates ZIP paths, manifest version, duplicate/path-traversal entries, file count, expanded size, file lengths and SHA-256 hashes before restore confirmation.
+- Restore UI now displays a preview with archive date, file/database/Vault counts, Central TLS pair presence and bootstrap-token presence. The existing restore operation still performs its own validation, retains the prior Central data directory and attempts health-checked rollback.
+- The existing Central archive covers the Central ProgramData root (including its databases, Vault and Central TLS identity) but does not include the separate `%ProgramData%\DTIT\License` License Server identity/data.
+- The archive is ACL-restricted but not encrypted. The UI warns operators to keep it on a separate protected disk and not to share it publicly.
+- Added the backup verifier to the Windows PowerShell syntax-validation list.
+- No browser-triggered restore, automatic backup, live data overwrite or License Server identity migration is introduced.
+
+Gate: Cross-service License Server identity backup/restore, retention policy, restore rehearsal, populated-data recovery validation, Go/frontend tests, Windows CI and runtime checks remain pending. P7 is not declared complete until those gates pass.
+
