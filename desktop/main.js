@@ -216,6 +216,14 @@ let centralReconnectNeedsLoad = false;
 let centralReconnectProbeRunning = false;
 let centralNetworkSignature = '';
 let centralReconnectStopped = false;
+function handleCentralSystemResume() {
+  if (centralReconnectStopped) return;
+  log('INFO', 'System resumed; checking Central Server LAN connectivity.');
+  centralReconnectDelayMs = 1000;
+  if (centralReconnectTimer) clearTimeout(centralReconnectTimer);
+  centralReconnectTimer = null;
+  void probeCentralServer();
+}
 
 function getCentralNetworkSignature() {
   const interfaces = os.networkInterfaces();
@@ -231,6 +239,7 @@ function stopCentralReconnectMonitor() {
   if (centralNetworkPollTimer) clearTimeout(centralNetworkPollTimer);
   centralReconnectTimer = null;
   centralNetworkPollTimer = null;
+  powerMonitor?.removeListener('resume', handleCentralSystemResume);
 }
 
 function scheduleCentralReconnect(delayMs = centralReconnectDelayMs) {
@@ -248,7 +257,14 @@ async function probeCentralServer() {
   centralReconnectProbeRunning = true;
   try {
     const healthUrl = new URL('/api/health', serverUrl).toString();
-    const response = await net.fetch(healthUrl, { method: 'GET' });
+    const controller = new AbortController();
+    const requestTimeout = setTimeout(() => controller.abort(), 5000);
+    let response;
+    try {
+      response = await net.fetch(healthUrl, { method: 'GET', signal: controller.signal });
+    } finally {
+      clearTimeout(requestTimeout);
+    }
     const body = response.ok ? await response.json().catch(() => null) : null;
     if (!response.ok || body?.status !== 'ok') throw new Error(`Central health check returned HTTP ${response.status}`);
     centralReconnectDelayMs = 1000;
@@ -289,12 +305,7 @@ function startCentralReconnectMonitor() {
     centralNetworkPollTimer = setTimeout(poll, 5000);
   };
   poll();
-  powerMonitor?.on('resume', () => {
-    if (centralReconnectStopped) return;
-    log('INFO', 'System resumed; checking Central Server LAN connectivity.');
-    centralReconnectDelayMs = 1000;
-    void probeCentralServer();
-  });
+  powerMonitor?.on('resume', handleCentralSystemResume);
   void probeCentralServer();
 }
 
