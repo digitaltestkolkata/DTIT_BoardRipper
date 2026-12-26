@@ -85,7 +85,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
   }
 
   async function createUser() {
-    if(newUsername.trim().length<3 || (newPassword.length<4 || newPassword.length>14)) { setError('Enter a username (at least 3 characters) and password (at least 12 characters).'); return; }
+    if(newUsername.trim().length<3 || (newPassword.length<4 || newPassword.length>14)) { setError('Enter a username (at least 3 characters) and password (4 to 14 characters).'); return; }
     setBusy(true); setError('');
     try {
       const response=await fetch('/api/central/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:newUsername.trim(),password:newPassword})});
