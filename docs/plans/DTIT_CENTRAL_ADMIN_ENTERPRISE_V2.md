@@ -141,6 +141,18 @@ The existing auth implementation uses Argon2id password hashes, opaque bearer se
 - Kept audit reads and exports behind the existing Super Admin-only administration gate.
 - Added regression tests for pagination, filters, date validation, authorization, export auditing and CSV formula injection.
 - Added UI controls for date filters, page navigation and filtered CSV export.
-- No schema migration, audit-history edit/delete API, identity change, ACL change, TLS change or licensing change.
+- CI exposed an existing bootstrap regression: automatically generated wildcard Allow ACL rows contradicted the default-deny evaluator. The bootstrap no longer synthesizes those grants, and a regression test now protects the default-deny contract. Existing ACL rows are not deleted or rewritten.
+- No schema migration, audit-history edit/delete API, identity change, TLS change or licensing change.
 
-Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain pending. P3 is not declared complete until those gates pass.
+Gate: The available CI run failed on the older commit because of the wildcard ACL regression. The correction is committed, but the latest commit still needs Go tests, frontend tests/type-check, Windows CI and runtime verification. P3 is not declared complete until those gates pass.
+
+### P4 — Active Sessions (backend and UI implementation committed; verification pending)
+
+- Added a Super Admin-only active-session inventory with bounded pagination (default 100, maximum 500).
+- Returns only session row ID, user ID, username, role, created/expiry timestamps and a current-session marker.
+- Never returns bearer tokens, token hashes or derived token fingerprints. Client IP is not shown because the existing session schema does not store it.
+- Added targeted session revocation and revoke-all for a selected user; both operations are audited.
+- Reuses the existing session table, token-hash authentication, expiry rules and revocation semantics. No schema migration or session lifetime change.
+- Added UI inventory, refresh, targeted revoke and revoke-all confirmation actions. The current Super Admin session cannot be revoked from its individual row; revoke-all warns that it may require signing in again.
+
+Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain pending. P4 is not declared complete until those gates pass.
