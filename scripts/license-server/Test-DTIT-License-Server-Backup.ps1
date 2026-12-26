@@ -55,6 +55,30 @@ try {
     New-Item -ItemType Directory -Force -Path $work | Out-Null
     $zipPath = Join-Path $work 'license.zip'
     [IO.File]::WriteAllBytes($zipPath,$plain)
+    # Validate every ZIP entry before extraction: reject traversal, rooted paths,
+    # duplicate names, unexpected roots, symlinks, excessive entries and expansion.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
+    try {
+        if ($zip.Entries.Count -gt 100) { throw 'License archive contains too many ZIP entries.' }
+        $zipNames = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        [long]$zipExpandedBytes = 0
+        foreach ($entry in $zip.Entries) {
+            $entryName = [string]$entry.FullName
+            $normalizedName = $entryName.Replace('\','/')
+            if ([string]::IsNullOrWhiteSpace($entryName) -or $normalizedName.StartsWith('/') -or $normalizedName.Contains(':') -or $normalizedName -match '(^|/)\.\.(/|$)' -or $entryName.Contains('\') -or -not $normalizedName.StartsWith('License/',[StringComparison]::OrdinalIgnoreCase)) {
+                throw 'License archive contains an unsafe ZIP entry path.'
+            }
+            if (-not $zipNames.Add($normalizedName)) { throw "License archive contains a duplicate ZIP entry: $normalizedName" }
+            $unixMode = ($entry.ExternalAttributes -shr 16) -band 0xF000
+            if ($unixMode -eq 0xA000) { throw "License archive contains a symbolic link: $normalizedName" }
+            if (-not $entryName.EndsWith('/')) {
+                $zipExpandedBytes += [long]$entry.Length
+                if ($zipExpandedBytes -gt 2GB) { throw 'Expanded License archive exceeds 2 GB.' }
+            }
+        }
+        if (-not $zipNames.Contains('License/backup-manifest.json')) { throw 'License archive manifest entry is missing.' }
+    } finally { $zip.Dispose() }
     $payloadRoot = Join-Path $work 'Extracted'
     Expand-Archive -LiteralPath $zipPath -DestinationPath $payloadRoot
     $payload = Join-Path $payloadRoot 'License'
