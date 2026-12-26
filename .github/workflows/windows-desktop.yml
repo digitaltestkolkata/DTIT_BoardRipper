@@ -17,6 +17,7 @@ on:
       - fix/combined-client-auth-bios-backend
       - feature/license-provisioning-cli
       - feature/dtit-all-in-one-server-control-center
+      - fix/license-studio-manager-offline-activation
     paths:
       - "desktop/**"
       - "src/frontend/**"
