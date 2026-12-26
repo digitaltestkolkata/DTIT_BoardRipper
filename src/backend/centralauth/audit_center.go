@@ -79,7 +79,7 @@ func (s *Store) queryAudit(ctxQuery auditQuery, limit, offset int) ([]map[string
 }
 
 func safeAuditCSVCell(value string) string {
-	if value!="" && strings.ContainsRune("=+-@\\t\\r",rune(value[0])) { return "'"+value }
+	if value!="" && strings.ContainsRune("=+-@\t\r",rune(value[0])) { return "'"+value }
 	return value
 }
 
