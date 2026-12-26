@@ -553,7 +553,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
           </div>
           <div role="note" style={{padding:12,border:'1px solid #b45309',borderRadius:8,display:'grid',gap:6}}>
             <strong>Important scope limitation</strong>
-            <div>License Server identity/data is stored separately under <code>C:\ProgramData\DTIT\License</code> and is NOT included in the Central-only backup archive. Do not treat this archive as a complete cross-service disaster-recovery backup.</div>
+            <div>License Server identity/data is stored separately under <code>C:\ProgramData\DTIT\License</code> and is NOT included in the Central-only backup archive. A separate encrypted signing-key backup exists, but it does not bundle the License database and TLS identity into this archive. Do not treat this as a complete cross-service disaster-recovery backup.</div>
             <div>Central TLS certificate/private key and bootstrap token may be included in the Central archive. Restrict access accordingly. Never send the archive or private key through an untrusted channel.</div>
           </div>
           <small style={{color:'var(--text-secondary, #9ca3af)'}}>Backup and restore are not launched from this browser panel. Use the existing DTIT Central Server Start Menu utilities on the Server PC with administrator authorization. No automatic restore or live-data overwrite is performed here.</small>
