@@ -7,6 +7,8 @@ export function CentralConnectionDialog() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [discovering, setDiscovering] = useState(false);
+  const [discovered, setDiscovered] = useState<Array<{ host: string; url: string; message: string }>>([]);
 
   useEffect(() => {
     if (!api) return;
@@ -19,6 +21,17 @@ export function CentralConnectionDialog() {
   }, [api]);
 
   if (!api || !open) return null;
+
+  async function discoverServers() {
+    setDiscovering(true); setDiscovered([]); setTestResult(null); setError('');
+    try {
+      const servers = await api!.discover();
+      setDiscovered(servers);
+      if (servers.length === 0) setTestResult({ ok: false, message: 'No trusted DTIT Central Server found on this LAN. Check that Server and Client are on the same network and UDP 5353 multicast is allowed.' });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'LAN discovery failed.');
+    } finally { setDiscovering(false); }
+  }
 
   async function testConnection() {
     if (!url.trim()) { setTestResult({ ok: false, message: 'Enter the server hostname or HTTPS address first.' }); return; }
@@ -68,7 +81,11 @@ export function CentralConnectionDialog() {
         <p style={{ margin: 0, fontSize: 11, color: 'var(--text-secondary, #9ca3af)' }}>
           Prefer the Server PC Windows computer name, for example https://DTIT-SERVER:8787. A hostname is more reliable than a DHCP address that may change. If certificate validation fails, open Start Menu → DTIT AI REPAIR → Trust DTIT Central Server Certificate, select the public central-server.crt from the Server PC, and approve only after its SHA-256 fingerprint matches. Leave the field empty only if you want to disconnect from Central Server.
         </p>
-        {url.trim() && <button type="button" onClick={() => void testConnection()} disabled={busy} style={{justifySelf:'start',padding:'7px 12px',borderRadius:7,border:'1px solid var(--border, #475569)',background:'transparent',color:'inherit'}}>{busy ? 'Testing…' : 'Test Server Connection'}</button>}
+        <button type="button" onClick={() => void discoverServers()} disabled={busy || discovering} style={{justifySelf:'start',padding:'7px 12px',borderRadius:7,border:'1px solid var(--border, #475569)',background:'transparent',color:'inherit'}}>{discovering ? 'Searching LAN…' : 'Find Server on LAN'}</button>
+        {discovered.map(server => <button key={server.host} type="button" onClick={() => { setUrl(server.url); setTestResult({ ok: true, message: server.message }); }} style={{textAlign:'left',padding:10,borderRadius:7,border:'1px solid var(--border, #475569)',background:'var(--bg, #0f172a)',color:'inherit'}}>
+          <strong>{server.host}</strong><span style={{display:'block',fontSize:11,opacity:.75}}>{server.url}</span>
+        </button>)}
+        {url.trim() && <button type="button" onClick={() => void testConnection()} disabled={busy || discovering} style={{justifySelf:'start',padding:'7px 12px',borderRadius:7,border:'1px solid var(--border, #475569)',background:'transparent',color:'inherit'}}>{busy ? 'Testing…' : 'Test Server Connection'}</button>}
         {testResult && <div role="status" style={{color:testResult.ok?'#86efac':'#fca5a5',fontSize:12}}>{testResult.message}</div>}
         {error && <div role="alert" style={{ color: '#fca5a5', fontSize: 12 }}>{error}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
