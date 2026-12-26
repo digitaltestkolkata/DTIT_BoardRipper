@@ -103,3 +103,8 @@ The initial release runs the server as a managed background process for the sign
     d. During the synchronized run, record Central Server CPU, memory, disk I/O, network throughput, active TCP connections, process restarts and server-side error logs. Attach time-aligned, redacted measurements to the report. Client-side latency alone is not a complete scale acceptance.
     e. Acceptance target: at least 50 distinct physical PCs, all evidence from the same approved staging target/test window, overall HTTP failure rate <=1%, no server crash/restart, no authentication/ACL regression, and documented server resource headroom. Investigate and repeat if any criterion fails.
     This is a physical-client evidence workflow, not a remote execution tool. It does not automatically access or configure other PCs and does not itself perform the 50-device test.
+
+23. Distributed LAN evidence validation:
+    The aggregator rejects malformed JSON, non-physical/simulated worker evidence, duplicate client IDs, duplicate machine names, mixed Central Server targets, invalid timestamps, request detail/counter mismatches, inconsistent per-client failure percentages, and evidence sets spanning more than the configured time window (default 2 hours). It computes aggregate failure rate from request-level status codes, not client-supplied totals alone. Functional regression tests run in the Windows validation workflow.
+    Example coordinator command with a 2-hour synchronized evidence window:
+      pwsh -NoProfile -File ".\Measure-DTIT-Central-LAN-Distributed-Evidence.ps1" -EvidenceDirectory "D:\DTIT-LAN-Evidence" -MinimumClients 50 -MaxFailurePercent 1 -MaxEvidenceWindowHours 2 -ReportPath "D:\DTIT-LAN-Evidence\distributed-report.json"
