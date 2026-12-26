@@ -35,6 +35,9 @@ export function CentralAdminPanel({ role }: { role: string }) {
   const [events,setEvents]=useState<AuditEvent[]>([]);
   const [sessions,setSessions]=useState<AdminSession[]>([]);
   const [sessionTotal,setSessionTotal]=useState(0);
+  const [sessionOffset,setSessionOffset]=useState(0);
+  const [sessionHasMore,setSessionHasMore]=useState(false);
+  const sessionLimit=100;
   const [securitySummary,setSecuritySummary]=useState<SecuritySummary|null>(null);
   const [serverSummary,setServerSummary]=useState<ServerSummary|null>(null);
   const [networkHealth,setNetworkHealth]=useState<NetworkHealth|null>(null);
@@ -83,7 +86,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
         fetch('/api/central/audit?limit=50&offset=0',{cache:'no-store'}),
         fetch('/api/central/roles',{cache:'no-store'}),
         fetch('/api/central/vault-acl',{cache:'no-store'}),
-        fetch('/api/central/sessions?limit=500&offset=0',{cache:'no-store'}),
+        fetch('/api/central/sessions?limit=100&offset=0',{cache:'no-store'}),
         fetch('/api/central/security',{cache:'no-store'}),
         fetch('/api/central/server/summary',{cache:'no-store'}),
         fetch('/api/admin/network/health',{cache:'no-store'}),
@@ -93,11 +96,11 @@ export function CentralAdminPanel({ role }: { role: string }) {
       const a=await ar.json() as {events:AuditEvent[];total?:number};
       const r=await rr.json() as {roles:AdminRole[];available_permissions:PermissionCatalog};
       const acl=await cr.json() as {rules:ACLRule[]};
-      const sessionData=await sr.json() as {sessions:AdminSession[];total:number};
+      const sessionData=await sr.json() as {sessions:AdminSession[];total:number;offset:number;has_more:boolean};
       const securityData=await sec.json() as SecuritySummary;
       const serverData=await sv.json() as ServerSummary;
       const networkData=await nh.json() as NetworkHealth;
-      setUsers(u.users); setEvents(a.events); setAuditTotal(a.total ?? a.events.length); setAuditOffset(0); setRoles(r.roles); setPermissionCatalog(r.available_permissions); setAclRules(acl.rules); setSessions(sessionData.sessions); setSessionTotal(sessionData.total); setSecuritySummary(securityData); setServerSummary(serverData); setNetworkHealth(networkData);
+      setUsers(u.users); setEvents(a.events); setAuditTotal(a.total ?? a.events.length); setAuditOffset(0); setRoles(r.roles); setPermissionCatalog(r.available_permissions); setAclRules(acl.rules); setSessions(sessionData.sessions); setSessionTotal(sessionData.total); setSessionOffset(sessionData.offset); setSessionHasMore(sessionData.has_more); setSecuritySummary(securityData); setServerSummary(serverData); setNetworkHealth(networkData);
     } catch(e) { setError(e instanceof Error ? e.message : 'Administration request failed.'); }
     finally { setBusy(false); }
   }
@@ -138,6 +141,17 @@ export function CentralAdminPanel({ role }: { role: string }) {
       link.href=url; link.download='dtit-audit-export.csv'; link.click();
       URL.revokeObjectURL(url);
     } catch(e) { setError(e instanceof Error ? e.message : 'Audit export failed.'); }
+    finally { setBusy(false); }
+  }
+
+  async function filterSessions(nextOffset:number) {
+    setBusy(true); setError('');
+    try {
+      const response=await fetch('/api/central/sessions?'+new URLSearchParams({limit:String(sessionLimit),offset:String(nextOffset)}).toString(),{cache:'no-store'});
+      if(!response.ok) throw new Error(await response.text() || 'Unable to load active sessions.');
+      const data=await response.json() as {sessions:AdminSession[];total:number;offset:number;has_more:boolean};
+      setSessions(data.sessions); setSessionTotal(data.total); setSessionOffset(data.offset); setSessionHasMore(data.has_more);
+    } catch(e) { setError(e instanceof Error ? e.message : 'Session inventory failed.'); }
     finally { setBusy(false); }
   }
 
@@ -434,7 +448,11 @@ export function CentralAdminPanel({ role }: { role: string }) {
         <section id="dtit-admin-sessions" className="dtit-admin-section" style={{display:'grid',gap:8}}>
           <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'wrap'}}>
             <h3 style={{margin:0,fontSize:14}}>Active sessions ({sessionTotal})</h3>
-            <button disabled={busy} onClick={()=>void load()}>Refresh sessions</button>
+            <button disabled={busy} onClick={()=>void filterSessions(sessionOffset)}>Refresh sessions</button>
+          </div>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,fontSize:11,color:'#9ca3af'}}>
+            <span>Showing {sessionTotal===0?0:sessionOffset+1}–{Math.min(sessionOffset+sessions.length,sessionTotal)} of {sessionTotal}</span>
+            <div style={{display:'flex',gap:6}}><button disabled={busy || sessionOffset===0} onClick={()=>void filterSessions(Math.max(0,sessionOffset-sessionLimit))}>Previous</button><button disabled={busy || !sessionHasMore} onClick={()=>void filterSessions(sessionOffset+sessionLimit)}>Next</button></div>
           </div>
           <small style={{color:'var(--text-secondary, #9ca3af)'}}>Only active, unexpired sessions for enabled accounts are listed. Session tokens and token hashes are never displayed. Client IP is unavailable because the existing session schema does not store it.</small>
           <div style={{overflow:'auto',maxHeight:330,border:'1px solid var(--border, #334155)',borderRadius:8}}>
