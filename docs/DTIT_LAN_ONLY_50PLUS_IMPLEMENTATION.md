@@ -29,6 +29,7 @@ No VPN, Dynamic DNS, public relay, cloud tunnel, router port-forwarding or publi
 11. Transient Central Client main-frame load failures no longer open a blocking error dialog; the Client retries the configured hostname and restores the page only after trusted HTTPS health succeeds.
 12. Reconnect probes have a 5-second timeout, and monitoring timers/listeners are stopped when the app exits.
 13. Added a Client-side Central Connection Status indicator showing Connected/Connecting/Reconnecting, configured hostname, last successful connection time, retry count, next retry countdown and most recent network-change time. Status is read-only and does not expose credentials or tokens.
+14. Added LAN-5 read-only diagnostics for the configured hostname: active non-loopback adapters, DNS resolution, fixed TCP reachability checks for 8787/8788, TLS certificate/hostname validation for both ports, and mDNS discovery. Diagnostics have bounded connection timeouts and an exportable JSON report that excludes credentials, tokens, private keys and database paths.
 
 ## Important implementation boundary
 
@@ -54,6 +55,7 @@ The monitor intentionally does not force-reload an already loaded Central worksp
 - After sleep/resume or temporary Server outage, Client retries with 1s, 2s, 4s... capped at 30s; probes time out within 5 seconds.
 - A failed initial page load recovers automatically after trusted HTTPS health returns, without switching to local mode.
 - Client status indicator reports connection state, hostname, last successful connection, retry count and next retry countdown.
+- LAN diagnostics test only the configured hostname and fixed DTIT ports 8787/8788; TLS validation remains enabled and the JSON report contains no credentials or secrets.
 - Client certificate validation succeeds without bypass flags.
 - Unauthenticated requests remain rejected and role permissions remain enforced.
 - A DHCP address change does not change the saved hostname identity.
