@@ -464,3 +464,40 @@ func TestVaultACLEffectiveDecisionDefaultsToDenyAndValidates(t *testing.T) {
 		t.Fatal("invalid user ID accepted by ACL explanation")
 	}
 }
+
+
+func TestVaultACLEffectivePreviewEndpointRequiresSuperAdmin(t *testing.T) {
+	s, accounts := testStore(t)
+	ctx := context.Background()
+	testBootstrap(t, s, accounts)
+	adminToken, _, err := s.Login(ctx, "rootadmin", accounts[0].Password)
+	if err != nil { t.Fatal(err) }
+	userToken, _, err := s.Login(ctx, "repair1", accounts[1].Password)
+	if err != nil { t.Fatal(err) }
+	userID, err := s.dbUserID(ctx, "repair1")
+	if err != nil { t.Fatal(err) }
+	if _, err := s.SetACLRule(ctx, ACLRule{SubjectType:"user", SubjectID:fmt.Sprint(userID), ResourcePath:"Apple", Permission:"read", Effect:"allow", Inherit:true}); err != nil { t.Fatal(err) }
+
+	h := NewHandler(s, "setup-secret")
+	router := h.Middleware(h)
+	call := func(token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/central/vault-acl/effective?user_id="+fmt.Sprint(userID)+"&path=Apple%2FMacBook%2Fboard.brd&permission=read", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := call(userToken); rec.Code != http.StatusForbidden { t.Fatalf("regular user preview status: %d", rec.Code) }
+	if rec := call(adminToken); rec.Code != http.StatusOK { t.Fatalf("Super Admin preview status: %d body=%s", rec.Code, rec.Body.String()) } else {
+		var decision ACLDecision
+		if err := json.Unmarshal(rec.Body.Bytes(), &decision); err != nil { t.Fatal(err) }
+		if !decision.Allowed || decision.Reason != "matching_allow" || len(decision.MatchedRules) != 1 {
+			t.Fatalf("unexpected endpoint decision: %#v", decision)
+		}
+	}
+	bad := httptest.NewRequest(http.MethodGet, "/api/central/vault-acl/effective?user_id=0&path=Apple&permission=read", nil)
+	bad.Header.Set("Authorization", "Bearer "+adminToken)
+	badRec := httptest.NewRecorder()
+	router.ServeHTTP(badRec, bad)
+	if badRec.Code != http.StatusBadRequest { t.Fatalf("invalid preview request status: %d", badRec.Code) }
+}
