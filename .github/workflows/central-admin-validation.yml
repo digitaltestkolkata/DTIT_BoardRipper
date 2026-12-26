@@ -77,6 +77,8 @@ jobs:
             "scripts/license-server/Assert-DTIT-License-Backup-Zip.ps1",
             "scripts/license-server/Test-DTIT-License-Backup-Zip-Fixtures.ps1",
             "scripts/license-server/Restore-DTIT-License-Server.ps1",
+            "scripts/license-server/Invoke-DTIT-License-Restore-Rollback.ps1",
+            "scripts/license-server/Test-DTIT-License-Restore-Rollback-Fixtures.ps1",
             "scripts/license-server/Signing-Key-Backup-Recovery-UI.ps1"
           )
           foreach ($file in $files) {
@@ -101,6 +103,10 @@ jobs:
       - name: License ZIP safety fixture tests
         shell: pwsh
         run: ./scripts/license-server/Test-DTIT-License-Backup-Zip-Fixtures.ps1
+
+      - name: License restore rollback failure-injection tests
+        shell: pwsh
+        run: ./scripts/license-server/Test-DTIT-License-Restore-Rollback-Fixtures.ps1
 
       - name: Distributed LAN evidence functional tests
         shell: pwsh
