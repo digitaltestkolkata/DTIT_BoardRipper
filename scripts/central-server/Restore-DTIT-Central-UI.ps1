@@ -24,7 +24,7 @@ $warning = @(
   'Backup integrity: VERIFIED (SHA-256 manifest and file lengths)'
   ('Created UTC: ' + $preview.created_utc)
   ('Files: ' + $preview.file_count + ' · Size: ' + $sizeGB + ' GB')
-  ('Database files: ' + $preview.database_file_count + ' · Vault files: ' + $preview.vault_file_count)
+  ('Database files: ' + $preview.database_file_count + ' · Central auth DB: ' + $preview.central_auth_database_present + ' · Vault files: ' + $preview.vault_file_count)
   ('Central TLS certificate: ' + $preview.central_tls_certificate_present)
   ('Central TLS private key: ' + $preview.central_tls_private_key_present)
   ('Bootstrap token included: ' + $preview.bootstrap_secret_present)
