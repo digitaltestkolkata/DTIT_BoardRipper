@@ -38,6 +38,7 @@ export function CentralNetworkDashboard() {
   const [stale, setStale] = useState(false);
   const inFlight = useRef(false);
   const mounted = useRef(true);
+  const snapshotRef = useRef<HealthSnapshot | null>(null);
 
   const refresh = useCallback(async () => {
     if (inFlight.current) return;
@@ -47,14 +48,14 @@ export function CentralNetworkDashboard() {
       const response = await fetch('/api/admin/network/health', { cache: 'no-store' });
       if (!response.ok) throw new Error(response.status === 403 ? 'Super Admin access is required.' : 'Health snapshot unavailable (HTTP ' + response.status + ').');
       const next = await response.json() as HealthSnapshot;
-      if (mounted.current) { setSnapshot(next); setError(''); setStale(false); }
+      if (mounted.current) { snapshotRef.current = next; setSnapshot(next); setError(''); setStale(false); }
     } catch (e) {
-      if (mounted.current) { setError(e instanceof Error ? e.message : 'Health refresh failed.'); setStale(Boolean(snapshot)); }
+      if (mounted.current) { setError(e instanceof Error ? e.message : 'Health refresh failed.'); setStale(Boolean(snapshotRef.current)); }
     } finally {
       inFlight.current = false;
       if (mounted.current) setBusy(false);
     }
-  }, [snapshot]);
+  }, []);
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
