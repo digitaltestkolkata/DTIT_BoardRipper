@@ -38,6 +38,13 @@ The initial release runs the server as a managed background process for the sign
       powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<install-folder>\scripts\Backup-DTIT-Central.ps1" -DestinationPath "D:\DTIT-Backups\Central-Backup.zip"
     The utility stops the Central Server before copying SQLite/WAL data and Vault files, creates a SHA-256 manifest, protects the archive ACL, and restarts the server. Store backups on a separate protected disk. The archive contains sensitive database and TLS identity material; restrict access and never email or upload it to public storage.
 
+17. License Server backup/recovery:
+    Open Start Menu > DTIT Central Server > Signing Key Backup & Recovery.
+    Use "Create Encrypted Full License Backup" to create a separate encrypted archive containing the License database, signing identity and TLS identity. The License Server is stopped and health-checked before its SQLite database is copied; an unhealthy running process blocks backup.
+    Store the encrypted archive and its passphrase separately. Use "Verify Full License Backup" to check archive authentication, manifest hashes and the Ed25519 key pair.
+    "Restore Full Backup (Fresh Server Only)" is a no-overwrite operation. It refuses to run if the License data directory contains an existing database, signing key or TLS identity. It stages files, applies private-key ACLs, starts the License Server and checks HTTPS health.
+    Central and License backups are separate operations and are not an atomic snapshot. Record both timestamps and verify both archives. A successful script run is not a substitute for a restore rehearsal on a separate test Server PC.
+
 16. Restore a verified backup (destructive; Administrator only):
     First verify the backup archive and target server identity. Then run:
       powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<install-folder>\scripts\Restore-DTIT-Central.ps1" -BackupPath "D:\DTIT-Backups\Central-Backup.zip" -ConfirmRestore
