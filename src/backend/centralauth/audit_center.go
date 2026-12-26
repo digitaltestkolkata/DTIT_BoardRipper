@@ -57,8 +57,8 @@ func parseAuditQuery(r *http.Request) (auditQuery, error) {
 func (s *Store) queryAudit(ctx context.Context, filters auditQuery, limit, offset int) ([]map[string]any,int,error) {
 	where := []string{"(?='' OR username LIKE ?)", "(?='' OR action LIKE ?)", "(? IS NULL OR result_code=?)", "(?='' OR occurred_at>=?)", "(?='' OR occurred_at<?)"}
 	var resultArg any
-	if filters.result!=nil { resultArg=*ctxQuery.result }
-	args:=[]any{filters.username,"%"+ctxQuery.username+"%",filters.action,"%"+ctxQuery.action+"%",resultArg,resultArg,filters.since,ctxQuery.since,filters.until,ctxQuery.until}
+	if filters.result!=nil { resultArg=*filters.result }
+	args:=[]any{filters.username,"%"+filters.username+"%",filters.action,"%"+filters.action+"%",resultArg,resultArg,filters.since,filters.since,filters.until,filters.until}
 	filter:=strings.Join(where," AND ")
 	var total int
 	if err:=s.db.QueryRowContext(ctx,"SELECT COUNT(*) FROM central_audit WHERE "+filter,args...).Scan(&total); err!=nil { return nil,0,err }
