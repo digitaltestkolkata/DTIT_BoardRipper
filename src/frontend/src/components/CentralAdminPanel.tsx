@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import './CentralAdminPanel.css';
 
 type AdminUser = { id: number; username: string; role: string; role_id: number; enabled: boolean; created_at: string };
 type AdminRole = { id:number; name:string; description:string; system:boolean; permissions:string[] };
@@ -20,6 +21,8 @@ const cell: CSSProperties = { padding: '8px 9px', borderBottom: '1px solid var(-
 
 export function CentralAdminPanel({ role }: { role: string }) {
   const [open,setOpen]=useState(false);
+  const [activeSection,setActiveSection]=useState('accounts');
+  const adminSections=[{id:'accounts',label:'Users'},{id:'roles',label:'Roles & permissions'},{id:'acl',label:'Vault access'},{id:'folders',label:'Folders'},{id:'audit',label:'Audit center'}];
   const [users,setUsers]=useState<AdminUser[]>([]);
   const [events,setEvents]=useState<AuditEvent[]>([]);
   const [auditUsername,setAuditUsername]=useState("");
@@ -186,14 +189,15 @@ export function CentralAdminPanel({ role }: { role: string }) {
   return <>
     <button onClick={()=>setOpen(true)} style={{border:'1px solid #64748b',borderRadius:6,padding:'5px 8px',cursor:'pointer',background:'#1e293b',color:'white'}}>Administration</button>
     {open && <div style={panel} role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false);}}>
-      <section style={card} role="dialog" aria-modal="true" aria-labelledby="central-admin-title">
+      <section className="dtit-admin-dialog" style={card} role="dialog" aria-modal="true" aria-labelledby="central-admin-title">
         <header style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}>
-          <div><div style={{fontSize:10,letterSpacing:1.5,color:'#60a5fa',fontWeight:800}}>SUPER ADMIN</div><h2 id="central-admin-title" style={{margin:'5px 0'}}>Central administration</h2></div>
+          <div><div className="dtit-admin-eyebrow">SUPER ADMIN CONTROL CENTER</div><h2 id="central-admin-title" className="dtit-admin-title">Central administration</h2><div className="dtit-admin-subtitle">Identity · Access · Vault · Security · Audit</div></div>
           <div style={{display:'flex',gap:8}}><button disabled={busy} onClick={()=>void load()}>Refresh</button><button onClick={()=>setOpen(false)}>Close</button></div>
         </header>
-        <p style={{margin:0,fontSize:12,color:'var(--text-secondary, #9ca3af)'}}>Dynamic user accounts. The initial setup creates the owner account structure; additional Users can be added here. Disabling an account or resetting its password revokes all active sessions for that account.</p>
+        <nav className="dtit-admin-nav" aria-label="Administration sections">{adminSections.map(item=><button key={item.id} type="button" className={activeSection===item.id?'is-active':''} onClick={()=>{setActiveSection(item.id);document.getElementById('dtit-admin-'+item.id)?.scrollIntoView({behavior:'smooth',block:'start'});}}>{item.label}</button>)}</nav>
+        <p className="dtit-admin-intro" style={{margin:0,fontSize:12,color:'var(--text-secondary, #9ca3af)'}}>Dynamic user accounts. The initial setup creates the owner account structure; additional Users can be added here. Disabling an account or resetting its password revokes all active sessions for that account.</p>
         {error && <div role="alert" style={{padding:10,borderRadius:7,background:'#7f1d1d33',color:'#fca5a5',fontSize:12}}>{error}</div>}
-        <section style={{display:'grid',gap:8}}>
+        <section id="dtit-admin-accounts" className="dtit-admin-section" style={{display:'grid',gap:8}}>
           <h3 style={{margin:0,fontSize:14}}>Accounts ({users.length})</h3>
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
             <input value={newUsername} onChange={e=>setNewUsername(e.target.value)} placeholder="New username" autoComplete="off" style={{flex:'1 1 160px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
@@ -213,7 +217,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
             </table>
           </div>
         </section>
-        <section style={{display:'grid',gap:10}}>
+        <section id="dtit-admin-roles" className="dtit-admin-section" style={{display:'grid',gap:10}}>
           <h3 style={{margin:0,fontSize:14}}>Custom roles & permissions</h3>
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
             <input value={roleName} disabled={editingRoleId!==null} onChange={e=>setRoleName(e.target.value)} placeholder="Role name (e.g. boardviewer)" style={{flex:'1 1 180px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
@@ -244,7 +248,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
             </div>)}
           </div>
         </section>
-        <section style={{display:'grid',gap:10}}>
+        <section id="dtit-admin-acl" className="dtit-admin-section" style={{display:'grid',gap:10}}>
           <h3 style={{margin:0,fontSize:14}}>Vault file & folder permissions</h3>
           <p style={{margin:0,fontSize:12,color:'#9ca3af'}}>Paths are relative to the server Vault root. Use * for the entire Vault. Deny rules override Allow rules. Inheritance applies to child folders and files.</p>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:7}}>
@@ -265,7 +269,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
             </table>
           </div>
         </section>
-        <section style={{display:'grid',gap:9}}>
+        <section id="dtit-admin-folders" className="dtit-admin-section" style={{display:'grid',gap:9}}>
           <h3 style={{margin:0,fontSize:14}}>Vault folder management</h3>
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
             <input value={createFolder} onChange={e=>setCreateFolder(e.target.value)} placeholder="New folder path, e.g. Apple/MacBook" style={{flex:'1 1 260px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
@@ -282,7 +286,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
           </div>
           <small style={{color:'var(--text-secondary, #9ca3af)'}}>All paths are relative to the server Vault root. Folder deletion is allowed only when the folder is empty. Every operation is audited.</small>
         </section>
-        <section style={{display:'grid',gap:8}}>
+        <section id="dtit-admin-audit" className="dtit-admin-section" style={{display:'grid',gap:8}}>
           <h3 style={{margin:0,fontSize:14}}>Recent activity ({events.length})</h3>
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
             <input value={auditUsername} onChange={e=>setAuditUsername(e.target.value)} placeholder="Filter username" style={{flex:'1 1 130px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
