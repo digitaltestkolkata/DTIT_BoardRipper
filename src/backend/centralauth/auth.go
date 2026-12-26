@@ -20,6 +20,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 	"sync"
 	"time"
 
@@ -204,7 +205,7 @@ func validUsername(v string) bool {
 	return true
 }
 
-func validPassword(password string) bool { return len(password) >= 4 && len(password) <= 14 }
+func validPassword(password string) bool { n:=utf8.RuneCountInString(password); return n >= 4 && n <= 14 }
 
 func passwordHash(password string, salt []byte) []byte {
 	return argon2.IDKey([]byte(password), salt, 3, 64*1024, 2, 32)
