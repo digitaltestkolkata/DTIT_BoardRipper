@@ -114,13 +114,10 @@ $form.Controls.Add($offline)
 Add-Label "Server / Owner signing key" 26 305 170 | Out-Null
 $signingKey = Add-TextBox 200 301 400
 $signingKey.Text = Join-Path $env:ProgramData "DTIT\License\signing-private.key"
-Add-Label "Use the same Server key as Client trust. Do not generate a second production key." 200 326 510 | Out-Null
-$keyBrowse = Add-Button "Browse…" 610 299 100
-$keyBrowse.Add_Click({
-  $d = New-Object System.Windows.Forms.OpenFileDialog
-  $d.Filter = "Ed25519 private key (*.key)|*.key|All files (*.*)|*.*"
-  if ($d.ShowDialog() -eq "OK") { $signingKey.Text = $d.FileName }
-})
+$signingKey.ReadOnly = $true
+Add-Label "Production Server key only. The key selector is locked to protect existing activations." 200 326 510 | Out-Null
+$keyBrowse = Add-Button "Production key" 610 299 100
+$keyBrowse.Enabled = $false
 Add-Label "Output .dtitlic file" 26 340 130 | Out-Null
 $outputFile = Add-TextBox 160 336 440
 $outBrowse = Add-Button "Save as…" 610 334 100
