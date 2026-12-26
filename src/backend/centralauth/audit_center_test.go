@@ -61,3 +61,11 @@ func TestAuditCenterEndpointSuperAdminOnlyAndExportAudited(t *testing.T) {
 	if err:=s.db.QueryRowContext(context.Background(),"SELECT COUNT(*) FROM central_audit WHERE action='audit_export'").Scan(&n); err!=nil { t.Fatal(err) }
 	if n!=1 { t.Fatalf("expected one audited export event, got %d",n) }
 }
+
+func TestAuditCSVFormulaInjectionIsNeutralized(t *testing.T) {
+	for _,value:=range []string{"=1+1","+SUM(A1:A2)","-2+3","@cmd","\t=1","\r=1"} {
+		got:=safeAuditCSVCell(value)
+		if !strings.HasPrefix(got,"'") { t.Fatalf("CSV formula cell was not neutralized: %q -> %q",value,got) }
+	}
+	if got:=safeAuditCSVCell("ordinary text"); got!="ordinary text" { t.Fatalf("ordinary cell changed: %q",got) }
+}
