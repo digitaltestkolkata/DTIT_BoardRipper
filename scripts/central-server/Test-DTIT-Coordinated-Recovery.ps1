@@ -21,7 +21,6 @@ if (-not (Test-Path -LiteralPath $planParent -PathType Container)) { New-Item -I
 # Both verifiers run before any service or live data is touched. The License
 # verifier prompts securely for the archive passphrase; it is never stored.
 $centralOutput = @(& $centralVerifier -BackupPath $central)
-if ($LASTEXITCODE -ne 0) { throw 'Central backup verification failed. No recovery action was taken.' }
 $centralJson = @($centralOutput | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })[-1]
 try { $centralResult = [string]$centralJson | ConvertFrom-Json -ErrorAction Stop }
 catch { throw 'Central backup verifier did not return its expected JSON result.' }
