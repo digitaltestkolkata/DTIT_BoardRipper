@@ -71,7 +71,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
     try {
       const [ur,ar,rr,cr]=await Promise.all([
         fetch('/api/central/users',{cache:'no-store'}),
-        fetch('/api/central/audit?limit=200',{cache:'no-store'}),
+        fetch('/api/central/audit?limit=50&offset=0',{cache:'no-store'}),
         fetch('/api/central/roles',{cache:'no-store'}),
         fetch('/api/central/vault-acl',{cache:'no-store'}),
       ]);
