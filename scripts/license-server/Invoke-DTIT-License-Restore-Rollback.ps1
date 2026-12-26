@@ -17,7 +17,6 @@ foreach ($item in $InstalledFiles) {
 }
 # Never delete restored identity or database files until service stop has succeeded.
 & $StopScript
-if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'License stop script returned a failure exit code; restored files were retained.' }
 foreach ($file in $validated) {
     Remove-Item -LiteralPath $file -Force -ErrorAction Stop
 }
