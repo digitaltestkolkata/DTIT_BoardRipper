@@ -206,7 +206,9 @@ Gate: A coordinated restore workflow that validates and restores both Central an
 - Existing audit pagination remains bounded at 50 rows per page; session API/UI pagination is bounded at 100 rows per page and 500 rows per API request.
 - Administration refresh remains operator-triggered; no unbounded background polling was added.
 - Optional Security Center, Server Management and Network Health panels degrade independently; their failure no longer blocks core user/role/ACL/session administration.
+- Added `Test-DTIT-Central-LAN-Concurrency.ps1`, a read-only HTTPS harness for 50 simulated concurrent workers from one LAN workstation. It authenticates once, keeps the bearer token in memory, exercises bounded Super Admin GET telemetry endpoints, prints latency/error summaries, and requires explicit target confirmation. It does not disable TLS validation or mutate server data.
 - A true 50+ simultaneous LAN-client load test, populated legacy database migration/recovery test, full accessibility audit, race-enabled Go run, Windows runtime validation and complete CI pass remain pending.
+- The single-workstation concurrency harness is a rehearsal aid only; it does not satisfy the required 50+ separate physical LAN-client acceptance test. Distributed client runs and server resource monitoring remain mandatory.
 
 Gate: P8 is not complete until all phase gates and scale/runtime checks pass.
 
