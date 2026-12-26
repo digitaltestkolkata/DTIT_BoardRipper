@@ -196,10 +196,28 @@ $generate.Add_Click({
         throw "Offline license requires the exact 64-character Device ID fingerprint."
       }
       if (!(Test-Path -LiteralPath $signingKey.Text)) {
-        throw "Select the Owner Ed25519 private signing key."
+        throw "The production Server signing key is missing at $($signingKey.Text). Run Initialize / Verify License Server first. Do not generate a replacement key."
       }
-      if ([string]::IsNullOrWhiteSpace($outputFile.Text)) {
-        throw "Choose an output .dtitlic file path."
+      if ([string]::IsNullOrWhiteSpace($outputFile.Text) -or [IO.Path]::GetExtension($outputFile.Text) -ne '.dtitlic') {
+        throw "Choose an output file with the .dtitlic extension."
+      }
+      $installRoot = Split-Path -Parent (Split-Path -Parent $base)
+      $verifier = Join-Path $installRoot "license-key-verify.exe"
+      $publicConfig = Join-Path $installRoot "licensing-public-config.json"
+      if (!(Test-Path -LiteralPath $verifier) -or !(Test-Path -LiteralPath $publicConfig)) {
+        throw "Client signing-key verifier or embedded public-key configuration is missing. Reinstall a matching DTIT Central Server package before issuing offline licenses."
+      }
+      $clientPublic = (Get-Content -LiteralPath $publicConfig -Raw | ConvertFrom-Json).publicKey
+      if ([string]::IsNullOrWhiteSpace([string]$clientPublic)) { throw "The embedded Client public key is empty. Offline issuance is blocked." }
+      $tempPublic = Join-Path ([IO.Path]::GetTempPath()) ("dtit-offline-public-" + [guid]::NewGuid().ToString('N') + ".b64")
+      try {
+        [IO.File]::WriteAllText($tempPublic,[string]$clientPublic,[Text.Encoding]::ASCII)
+        $verifyOutput = & $verifier -private $signingKey.Text -public $tempPublic 2>&1
+        if ($LASTEXITCODE -ne 0 -or (($verifyOutput | Out-String) -notmatch 'RESULT: MATCHED')) {
+          throw "SECURITY BLOCK: Production Server signing key does not match the public key embedded in this Client release. No offline license was created. Rebuild matching Client and Server packages; never replace the existing private key."
+        }
+      } finally {
+        Remove-Item -LiteralPath $tempPublic -Force -ErrorAction SilentlyContinue
       }
       $output = & $generator -offline -signing-key $signingKey.Text -output $outputFile.Text -fingerprint $fingerprintValue -plan ([string]$plan.SelectedItem) -days ([int]$days.Value) 2>&1
       if ($LASTEXITCODE -ne 0) { throw (($output | Out-String).Trim()) }
