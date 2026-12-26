@@ -97,3 +97,16 @@
 .dtit-admin-compare-list span { padding:6px 8px; border-radius:6px; font-size:10px; overflow-wrap:anywhere; }
 .dtit-admin-compare-list .granted { color:#9de5c8; background:rgba(16,185,129,.09); }
 .dtit-admin-compare-list .not-granted { color:#7f91a9; background:rgba(100,116,139,.08); }
+
+.dtit-admin-acl-notices { display:grid; gap:6px; }
+.dtit-admin-acl-notices p { margin:0; padding:9px 11px; border-radius:8px; font-size:11px; line-height:1.45; }
+.dtit-admin-acl-notices .conflict { color:#ffd7a0; border:1px solid rgba(245,158,11,.35); background:rgba(120,72,12,.16); }
+.dtit-admin-acl-notices .wildcard { color:#ffcfca; border:1px solid rgba(239,68,68,.3); background:rgba(127,29,29,.16); }
+.dtit-admin-acl-preview { display:grid; gap:9px; padding:13px; border:1px solid rgba(94,145,200,.25); border-radius:11px; background:rgba(13,32,54,.5); }
+.dtit-admin-acl-preview > strong { font-size:12px; color:#dcecff; }
+.dtit-admin-acl-preview-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:7px; }
+.dtit-admin-acl-preview-controls input, .dtit-admin-acl-preview-controls select, .dtit-admin-acl-compare select { min-width:0; width:100%; }
+.dtit-admin-acl-decision { display:grid; gap:6px; padding:10px; border:1px solid #334b68; border-radius:8px; background:#091526; font-size:11px; overflow-wrap:anywhere; }
+.dtit-admin-acl-decision .allowed { color:#8fe0bd; }
+.dtit-admin-acl-decision .denied { color:#ffaaa3; }
+.dtit-admin-acl-decision span, .dtit-admin-acl-decision small { color:#9aacc2; }
