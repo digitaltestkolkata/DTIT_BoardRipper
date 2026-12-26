@@ -5,6 +5,7 @@ type AdminUser = { id: number; username: string; role: string; role_id: number; 
 type AdminRole = { id:number; name:string; description:string; system:boolean; permissions:string[] };
 type PermissionCatalog = Record<string,string>;
 type ACLRule = { id:number; subject_type:string; subject_id:string; resource_path:string; permission:string; effect:string; inherit:boolean };
+type ACLDecision = { allowed:boolean; permission:string; resource_path:string; matched_rules:ACLRule[]; reason:string };
 type AuditEvent = { id: number; occurred_at: string; username: string; role: string; source_ip: string; action: string; resource: string; result_code: number };
 
 const panel: CSSProperties = {
@@ -38,6 +39,10 @@ export function CentralAdminPanel({ role }: { role: string }) {
   const [aclPermission,setAclPermission]=useState("read");
   const [aclEffect,setAclEffect]=useState("allow");
   const [aclInherit,setAclInherit]=useState(true);
+  const [aclPreviewUserID,setAclPreviewUserID]=useState('');
+  const [aclPreviewPath,setAclPreviewPath]=useState('Apple/MacBook/board.brd');
+  const [aclPreviewPermission,setAclPreviewPermission]=useState('read');
+  const [aclDecision,setAclDecision]=useState<ACLDecision|null>(null);
   const [roles,setRoles]=useState<AdminRole[]>([]);
   const [permissionCatalog,setPermissionCatalog]=useState<PermissionCatalog>({});
   const [permissionSearch,setPermissionSearch]=useState('');
@@ -159,6 +164,18 @@ export function CentralAdminPanel({ role }: { role: string }) {
     } catch(e) { setError(e instanceof Error ? e.message : 'ACL rule could not be saved.'); setBusy(false); }
   }
 
+  async function previewACLAccess() {
+    if(!aclPreviewUserID || !aclPreviewPath.trim()) { setError('Select a user and enter a Vault-relative path.'); return; }
+    setBusy(true); setError(''); setAclDecision(null);
+    try {
+      const params=new URLSearchParams({user_id:aclPreviewUserID,path:aclPreviewPath.trim(),permission:aclPreviewPermission});
+      const response=await fetch('/api/central/vault-acl/effective?'+params.toString(),{cache:'no-store'});
+      if(!response.ok) throw new Error(await response.text() || 'Effective access preview failed.');
+      setAclDecision(await response.json() as ACLDecision);
+    } catch(e) { setError(e instanceof Error ? e.message : 'Effective access preview failed.'); }
+    finally { setBusy(false); }
+  }
+
   async function deleteACLRule(id:number) {
     setBusy(true); setError('');
     try {
@@ -190,6 +207,8 @@ export function CentralAdminPanel({ role }: { role: string }) {
     } catch(e) { setError(e instanceof Error ? e.message : 'Password reset failed.'); setBusy(false); }
   }
 
+  const aclConflictKeys=new Set(aclRules.filter(a=>aclRules.some(b=>a.id!==b.id && a.subject_type===b.subject_type && a.subject_id.toLowerCase()===b.subject_id.toLowerCase() && a.resource_path===b.resource_path && a.permission===b.permission && a.effect!==b.effect)).map(r=>r.id));
+  const wildcardACLCount=aclRules.filter(r=>r.resource_path==='*').length;
   const filteredPermissions=Object.entries(permissionCatalog).filter(([key,description])=>{const q=permissionSearch.trim().toLowerCase();return !q || key.toLowerCase().includes(q) || description.toLowerCase().includes(q);});
   const selectedCompareRole=roles.find(r=>String(r.id)===compareRoleID);
   const filteredUsers=users.filter(user=>{
@@ -303,9 +322,30 @@ export function CentralAdminPanel({ role }: { role: string }) {
             <label style={{display:'flex',alignItems:'center',gap:7,fontSize:12}}><input type="checkbox" checked={aclInherit} onChange={e=>setAclInherit(e.target.checked)}/> Apply to child folders</label>
             <button disabled={busy || !aclSubjectID || !aclPath.trim()} onClick={()=>void saveACLRule()}>Save ACL rule</button>
           </div>
+          <div className="dtit-admin-acl-notices">
+            {aclConflictKeys.size>0 && <p className="conflict">Potential same-scope Allow/Deny conflicts: {aclConflictKeys.size} rules. Server evaluation still applies explicit-Deny precedence.</p>}
+            {wildcardACLCount>0 && <p className="wildcard">Broad wildcard rules detected: {wildcardACLCount}. These apply across the Vault and should be reviewed carefully.</p>}
+          </div>
+          <div className="dtit-admin-acl-preview">
+            <strong>Effective access preview (server evaluated)</strong>
+            <div className="dtit-admin-acl-preview-controls">
+              <select aria-label="Preview user" value={aclPreviewUserID} onChange={e=>{setAclPreviewUserID(e.target.value);setAclDecision(null);}}>
+                <option value="">Select user…</option>{users.filter(u=>u.role!=='super_admin').map(u=><option key={u.id} value={String(u.id)}>{u.username} (ID {u.id})</option>)}
+              </select>
+              <input aria-label="Preview Vault path" value={aclPreviewPath} onChange={e=>{setAclPreviewPath(e.target.value);setAclDecision(null);}} placeholder="Vault-relative file or folder path" />
+              <select aria-label="Preview permission" value={aclPreviewPermission} onChange={e=>{setAclPreviewPermission(e.target.value);setAclDecision(null);}}>{['read','upload','download','modify','delete','manage'].map(x=><option key={x}>{x}</option>)}</select>
+              <button disabled={busy || !aclPreviewUserID || !aclPreviewPath.trim()} onClick={()=>void previewACLAccess()}>Evaluate access</button>
+            </div>
+            {aclDecision && <div className="dtit-admin-acl-decision">
+              <strong className={aclDecision.allowed?'allowed':'denied'}>{aclDecision.allowed?'ALLOWED':'DENIED'} · {aclDecision.permission}</strong>
+              <span>{aclDecision.resource_path} · Reason: {aclDecision.reason.replaceAll('_',' ')}</span>
+              <small>Matched rules: {aclDecision.matched_rules.length}</small>
+              {aclDecision.matched_rules.map(rule=><div key={rule.id}>{rule.subject_type}:{rule.subject_id} · {rule.resource_path} · {rule.effect} · {rule.inherit?'inherited':'exact only'}</div>)}
+            </div>}
+          </div>
           <div style={{overflowX:'auto'}}>
-            <table style={table}><thead><tr>{['Subject','Vault path','Permission','Effect','Inheritance','Action'].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead>
-              <tbody>{aclRules.map(rule=><tr key={rule.id}><td style={cell}>{rule.subject_type}: {rule.subject_id}</td><td style={cell}>{rule.resource_path}</td><td style={cell}>{rule.permission}</td><td style={cell}>{rule.effect}</td><td style={cell}>{rule.inherit?'Yes':'No'}</td><td style={cell}><button disabled={busy} onClick={()=>void deleteACLRule(rule.id)}>Delete</button></td></tr>)}</tbody>
+            <table style={table}><thead><tr>{['Subject','Vault path','Permission','Effect','Inheritance','Review','Action'].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead>
+              <tbody>{aclRules.map(rule=><tr key={rule.id}><td style={cell}>{rule.subject_type}: {rule.subject_id}</td><td style={cell}>{rule.resource_path}</td><td style={cell}>{rule.permission}</td><td style={cell}>{rule.effect}</td><td style={cell}>{rule.inherit?'Yes':'No'}</td><td style={cell}>{aclConflictKeys.has(rule.id)?'Conflict candidate':rule.resource_path==='*'?'Wildcard':'—'}</td><td style={cell}><button disabled={busy} onClick={()=>void deleteACLRule(rule.id)}>Delete</button></td></tr>)}</tbody>
             </table>
           </div>
         </section>
