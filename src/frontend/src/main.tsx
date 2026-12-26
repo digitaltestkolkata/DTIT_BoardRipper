@@ -32,7 +32,7 @@ if (!window.__brUnsupported) {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <RootErrorBoundary>
-        <><CentralAuthGate><App /></CentralAuthGate><CentralConnectionDialog /></>
+        <><CentralAuthGate><App /></CentralAuthGate>{window.electronAPI?.centralClientMode === true && <CentralConnectionDialog />}</>
       </RootErrorBoundary>
     </StrictMode>
   );
