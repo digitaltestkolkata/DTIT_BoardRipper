@@ -39,7 +39,6 @@ on:
       - main
       - feature/dtit-lan-only-50plus
       - feature/dtit-lan6-health-dashboard
-      - fix/standalone-no-central-login
     paths:
       - "desktop/**"
       - "src/frontend/**"
@@ -59,6 +58,8 @@ concurrency:
 
 jobs:
   build-windows:
+    # Final packaging is manual-only; feature pushes and PR updates run validation workflows instead.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
