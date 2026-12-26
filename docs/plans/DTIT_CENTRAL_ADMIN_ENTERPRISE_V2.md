@@ -129,3 +129,18 @@ The existing auth implementation uses Argon2id password hashes, opaque bearer se
 - No licensing or activation migration.
 - No public internet, VPN, cloud relay or remote exposure.
 - No claim of MFA, backup restore, or 50+ client readiness until implemented and tested.
+
+## 8. Implementation progress — 2026-12-26
+
+### P3 — Audit Center (implementation committed; verification pending)
+
+- Added bounded server-side pagination (default 50, maximum 100, offset capped at 100,000).
+- Added username, action, HTTP result-code and UTC date-range filters.
+- Added filtered CSV export with a 5,000-row ceiling and spreadsheet-formula prefix neutralization.
+- Added an audit_export event for each successful export.
+- Kept audit reads and exports behind the existing Super Admin-only administration gate.
+- Added regression tests for pagination, filters, date validation, authorization, export auditing and CSV formula injection.
+- Added UI controls for date filters, page navigation and filtered CSV export.
+- No schema migration, audit-history edit/delete API, identity change, ACL change, TLS change or licensing change.
+
+Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain pending. P3 is not declared complete until those gates pass.
