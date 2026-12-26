@@ -41,7 +41,8 @@ Write-Host ''
 Write-Host '3. LAN firewall rules' -ForegroundColor Yellow
 $expected = @(
     @{ Name = 'DTIT Central LAN TCP 8787'; Port = 8787 },
-    @{ Name = 'DTIT License LAN TCP 8788'; Port = 8788 }
+    @{ Name = 'DTIT License LAN TCP 8788'; Port = 8788 },
+    @{ Name = 'DTIT Central mDNS UDP 5353'; Port = 5353; Protocol = 'UDP' }
 )
 foreach ($item in $expected) {
     $rules = @(Get-NetFirewallRule -DisplayName $item.Name -ErrorAction SilentlyContinue | Where-Object { $_.Enabled -eq 'True' -and $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' })
@@ -50,6 +51,7 @@ foreach ($item in $expected) {
         $portFilter = $rule | Get-NetFirewallPortFilter
         $addressFilter = $rule | Get-NetFirewallAddressFilter
         if (($portFilter.LocalPort -contains [string]$item.Port -or $portFilter.LocalPort -eq [string]$item.Port) -and
+            (-not $item.Protocol -or $portFilter.Protocol -eq $item.Protocol) -and
             ($addressFilter.RemoteAddress -contains 'LocalSubnet' -or $addressFilter.RemoteAddress -eq 'LocalSubnet')) {
             $valid = $true
         }
