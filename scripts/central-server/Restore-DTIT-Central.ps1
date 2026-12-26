@@ -18,7 +18,9 @@ $newMoved = $false
 $oldRoot = "$DataRoot.pre-restore.$([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ'))"
 $failedRoot = "$DataRoot.failed-restore.$([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ'))"
 function Test-CentralHealth {
-    $health = & curl.exe -k -sS --max-time 5 'https://127.0.0.1:8787/api/health' 2>$null
+    $certPath = Join-Path $DataRoot 'central-server.crt'
+    if (-not (Test-Path -LiteralPath $certPath -PathType Leaf)) { return $false }
+    $health = & curl.exe --cacert $certPath --silent --show-error --max-time 5 'https://localhost:8787/api/health' 2>$null
     return ($LASTEXITCODE -eq 0 -and $health -match '"status"\s*:\s*"ok"')
 }
 try {
