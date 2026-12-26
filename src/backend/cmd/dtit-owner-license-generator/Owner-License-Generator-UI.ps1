@@ -1,4 +1,4 @@
-# DTIT Owner License Generator — Windows GUI
+# DTIT Owner License Generator - Windows GUI
 # Requires DTIT-Owner-License-Generator.exe in the same folder.
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms
@@ -8,7 +8,7 @@ Add-Type -AssemblyName System.Drawing
 $base = Split-Path -Parent $MyInvocation.MyCommand.Path
 $generator = Join-Path $base "DTIT-Owner-License-Generator.exe"
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "DTIT Repair AI — Owner License Generator"
+$form.Text = "DTIT Repair AI - Owner License Generator"
 $form.Size = New-Object System.Drawing.Size(760, 820)
 $form.MinimumSize = New-Object System.Drawing.Size(760, 820)
 $form.StartPosition = "CenterScreen"
@@ -120,7 +120,7 @@ $keyBrowse = Add-Button "Production key" 610 299 100
 $keyBrowse.Enabled = $false
 Add-Label "Output .dtitlic file" 26 340 130 | Out-Null
 $outputFile = Add-TextBox 160 336 440
-$outBrowse = Add-Button "Save as…" 610 334 100
+$outBrowse = Add-Button "Save as..." 610 334 100
 $outBrowse.Add_Click({
   $d = New-Object System.Windows.Forms.SaveFileDialog
   $d.Filter = "DTIT offline license (*.dtitlic)|*.dtitlic"
@@ -133,9 +133,9 @@ $generate.BackColor = [System.Drawing.Color]::FromArgb(25,95,160)
 $generate.ForeColor = [System.Drawing.Color]::White
 $generate.FlatStyle = "Flat"
 $copy = Add-Button "Copy selected" 196 380 120
-$save = Add-Button "Export keys…" 326 380 120
+$save = Add-Button "Export keys..." 326 380 120
 $clear = Add-Button "Clear results" 456 380 110
-$keygenButton = Add-Button "Generate separate legacy key…" 576 380 134
+$keygenButton = Add-Button "Generate separate legacy key..." 576 380 134
 
 $results = New-Object System.Windows.Forms.ListBox
 $results.Location = New-Object System.Drawing.Point(26,425)
@@ -151,7 +151,7 @@ $warning = New-Object System.Windows.Forms.Label
 $warning.Location = New-Object System.Drawing.Point(26,650)
 $warning.Size = New-Object System.Drawing.Size(684,65)
 $warning.ForeColor = [System.Drawing.Color]::DarkRed
-$warning.Text = "SECURITY: For DTIT Repair AI unified licensing, use ProgramData\\DTIT\\License\\signing-private.key. Never create a second production key. Never distribute any private key."
+$warning.Text = "SECURITY: Use ProgramData\\DTIT\\License\\signing-private.key. Never create or distribute another production private key."
 $form.Controls.Add($warning)
 
 $keygenButton.Add_Click({
@@ -179,7 +179,7 @@ $keygenButton.Add_Click({
     $status.Text = "Separate legacy signing keys created. These do NOT match the DTIT Central Server key and must NOT be used for DTIT Repair AI production licenses."
     [System.Windows.Forms.MessageBox]::Show("Separate legacy keys created. They are not the active DTIT Central Server signing identity. Use ProgramData\\DTIT\\License\\signing-private.key for unified DTIT Repair AI licensing.","DTIT Owner Keys","OK","Information") | Out-Null
   } catch {
-    [System.Windows.Forms.MessageBox]::Show($_.Exception.Message,"DTIT Owner Keys — Error","OK","Error") | Out-Null
+    [System.Windows.Forms.MessageBox]::Show($_.Exception.Message,"DTIT Owner Keys - Error","OK","Error") | Out-Null
   }
 })
 
@@ -187,7 +187,7 @@ $generate.Add_Click({
   try {
     if (!(Test-Path -LiteralPath $generator)) { throw "Companion generator EXE not found: $generator" }
     $generate.Enabled = $false
-    $status.Text = "Generating…"
+    $status.Text = "Generating..."
     $form.Refresh()
     $fingerprintValue = $fingerprint.Text.Trim()
 
@@ -245,7 +245,7 @@ $generate.Add_Click({
     if ($results.Items.Count -gt 0) { $results.SelectedIndex = 0 }
     $status.Text = "Success: $($results.Items.Count) key(s) created. Copy or export now."
   } catch {
-    [System.Windows.Forms.MessageBox]::Show($_.Exception.Message,"DTIT License Generator — Error","OK","Error") | Out-Null
+    [System.Windows.Forms.MessageBox]::Show($_.Exception.Message,"DTIT License Generator - Error","OK","Error") | Out-Null
     $status.Text = "Generation failed."
   } finally {
     $generate.Enabled = $true
