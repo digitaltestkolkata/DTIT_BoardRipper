@@ -20,7 +20,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"unicode/utf8"
 	"sync"
 	"time"
 
@@ -205,7 +204,7 @@ func validUsername(v string) bool {
 	return true
 }
 
-func validPassword(password string) bool { n:=utf8.RuneCountInString(password); return n >= 4 && n <= 14 }
+func validPassword(password string) bool { return len(password) >= 12 && len(password) <= 256 }
 
 func passwordHash(password string, salt []byte) []byte {
 	return argon2.IDKey([]byte(password), salt, 3, 64*1024, 2, 32)
@@ -226,7 +225,7 @@ func (s *Store) bootstrap(ctx context.Context, supplied, expected string, accoun
 		key := strings.ToLower(a.Username)
 		if !validUsername(a.Username) || seen[key] { return fmt.Errorf("invalid or duplicate username") }
 		seen[key] = true
-		if !validPassword(a.Password) { return fmt.Errorf("each password must contain 4 to 14 characters") }
+		if !validPassword(a.Password) { return fmt.Errorf("each password must contain 12 to 256 characters") }
 		switch a.Role {
 		case RoleSuperAdmin: admins++
 		case RoleUser:
