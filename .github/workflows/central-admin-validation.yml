@@ -74,6 +74,8 @@ jobs:
             "scripts/license-server/Backup-DTIT-License-Server.ps1",
             "scripts/license-server/Test-DTIT-License-Server-Backup.ps1",
             "scripts/license-server/Test-DTIT-License-Backup-Envelope-Fixtures.ps1",
+            "scripts/license-server/Assert-DTIT-License-Backup-Zip.ps1",
+            "scripts/license-server/Test-DTIT-License-Backup-Zip-Fixtures.ps1",
             "scripts/license-server/Restore-DTIT-License-Server.ps1",
             "scripts/license-server/Signing-Key-Backup-Recovery-UI.ps1"
           )
@@ -95,6 +97,10 @@ jobs:
       - name: License backup envelope fixture tests
         shell: pwsh
         run: ./scripts/license-server/Test-DTIT-License-Backup-Envelope-Fixtures.ps1
+
+      - name: License ZIP safety fixture tests
+        shell: pwsh
+        run: ./scripts/license-server/Test-DTIT-License-Backup-Zip-Fixtures.ps1
 
       - name: Distributed LAN evidence functional tests
         shell: pwsh
