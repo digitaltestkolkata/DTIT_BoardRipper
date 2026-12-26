@@ -18,6 +18,17 @@ interface ElectronAPI {
   centralClientMode?: boolean;
   central?: {
     getUrl: () => Promise<string>;
+    getConnectionStatus: () => Promise<{ configured: boolean; hostname: string; online: boolean; lastSuccessAt: number | null; lastError: string | null; retryCount: number; nextRetryAt: number | null; networkChangedAt: number | null }>;
+    runDiagnostics: () => Promise<{
+      generatedAt: string; configured: boolean; hostname: string; error?: string;
+      adapters: Array<{ name: string; family: string | number; address: string; netmask: string | null; mac: string | null; internal: boolean }>;
+      dns: Array<{ address?: string; family?: number; error?: string }>;
+      tcp: Array<{ port: number; durationMs: number; ok: boolean; message: string }>;
+      tls: Array<{ port: number; durationMs: number; ok: boolean; authorized?: boolean; message: string; certificate?: { subject: string | null; issuer: string | null; validFrom: string | null; validTo: string | null; subjectAltName: string | null; fingerprint256: string | null } | null }>;
+      mdns: Array<{ host?: string; url?: string; error?: string }>;
+      notes?: string[];
+    }>;
+    discover: () => Promise<Array<{ host: string; url: string; message: string }>>;
     testUrl: (url: string) => Promise<{ ok: boolean; message: string }>;
     setUrl: (url: string) => Promise<boolean>;
     provision: (payload: { bootstrap_token: string; accounts: Array<{ username: string; password: string; role: string }> }) => Promise<{ status: number; body: string }>;

@@ -13,6 +13,8 @@ import { Toolbar } from './components/Toolbar';
 import { HelpCenter } from './components/HelpCenter';
 import { consumeTextFastGraduationNotice } from './store/render-settings';
 import { StatusBar } from './components/StatusBar';
+import { CentralConnectionStatus } from './components/CentralConnectionStatus';
+import { CentralDiagnosticsPanel } from './components/CentralDiagnosticsPanel';
 import { ContextMenu } from './components/ContextMenu';
 import { ShortcutsOverlay } from './components/ShortcutsOverlay';
 import { TranslationCorrection } from './components/TranslationCorrection';
@@ -450,6 +452,8 @@ function App() {
           {!statusBarHidden && <StatusBar />}
         </div>
       </div>
+      <CentralConnectionStatus />
+      <CentralDiagnosticsPanel />
       <ContextMenu />
       {/* Interactive Mode handles. Mounted ONCE here, not per board panel:
           the popup state and the settings it edits are global, and a second
