@@ -10,6 +10,7 @@ type AuditEvent = { id: number; occurred_at: string; username: string; role: str
 type AdminSession = { id:number; user_id:number; username:string; role:string; created_at:string; expires_at:string; current:boolean };
 type SecuritySummary = { window_hours:number; metrics:{login_failures:number;access_denials:number;privileged_actions:number}; policies:{password_min_length:number;password_max_length:number;session_lifetime_hours:number;login_throttle_threshold:number;login_throttle_window_minutes:number;login_throttle_storage:string;mfa_status:string;mfa_enforced:boolean}; recent_events:Array<{occurred_at:string;username:string;action:string;resource:string;result_code:number}> };
 type ServerSummary = { observed_at_utc:string; central_service:{status:string;configured:boolean;basis:string}; database:{status:string;basis:string}; license_entitlement:{status:string;plan:string;expires_at:number|null;features:string[];verified_at:string|null}; external_service_probes:{license_api:string;tls_identity:string;network_binding:string}; telemetry:{active_sessions:number;recent_authenticated_activity:number;recent_auth_failures:number;window_minutes:number;recent_events:Array<{occurred_at:string;action:string;result_code:number}>} };
+type NetworkHealth = { generated_at:string; overall_status:string; uptime_seconds:number; build_version:string; runtime:{go_version:string;goroutines:number;heap_alloc_bytes:number;heap_sys_bytes:number;gc_count:number}; services:Record<string,{status:string;detail?:string}>; scanner:{state:string;last_scan?:{running?:boolean;total?:number;scanned?:number;errors?:number;completed_at?:string}}; clients:{active_sessions:number;recent_authenticated_activity:number;recent_auth_failures:number;window_minutes:number;recent_events:Array<{occurred_at:string;action:string;result_code:number}>} };
 
 const panel: CSSProperties = {
   position: 'fixed', zIndex: 21000, inset: 0, padding: 22, display: 'grid', placeItems: 'center',
@@ -36,6 +37,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
   const [sessionTotal,setSessionTotal]=useState(0);
   const [securitySummary,setSecuritySummary]=useState<SecuritySummary|null>(null);
   const [serverSummary,setServerSummary]=useState<ServerSummary|null>(null);
+  const [networkHealth,setNetworkHealth]=useState<NetworkHealth|null>(null);
   const [auditUsername,setAuditUsername]=useState("");
   const [auditAction,setAuditAction]=useState("");
   const [auditResult,setAuditResult]=useState("");
@@ -76,7 +78,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
   async function load() {
     setBusy(true); setError('');
     try {
-      const [ur,ar,rr,cr,sr,sec,sv]=await Promise.all([
+      const [ur,ar,rr,cr,sr,sec,sv,nh]=await Promise.all([
         fetch('/api/central/users',{cache:'no-store'}),
         fetch('/api/central/audit?limit=50&offset=0',{cache:'no-store'}),
         fetch('/api/central/roles',{cache:'no-store'}),
@@ -84,8 +86,9 @@ export function CentralAdminPanel({ role }: { role: string }) {
         fetch('/api/central/sessions?limit=500&offset=0',{cache:'no-store'}),
         fetch('/api/central/security',{cache:'no-store'}),
         fetch('/api/central/server/summary',{cache:'no-store'}),
+        fetch('/api/admin/network/health',{cache:'no-store'}),
       ]);
-      if (!ur.ok || !ar.ok || !rr.ok || !cr.ok || !sr.ok || !sec.ok || !sv.ok) throw new Error('Unable to load Central LAN administration data.');
+      if (!ur.ok || !ar.ok || !rr.ok || !cr.ok || !sr.ok || !sec.ok || !sv.ok || !nh.ok) throw new Error('Unable to load Central LAN administration data.');
       const u=await ur.json() as {users:AdminUser[]};
       const a=await ar.json() as {events:AuditEvent[];total?:number};
       const r=await rr.json() as {roles:AdminRole[];available_permissions:PermissionCatalog};
@@ -93,7 +96,8 @@ export function CentralAdminPanel({ role }: { role: string }) {
       const sessionData=await sr.json() as {sessions:AdminSession[];total:number};
       const securityData=await sec.json() as SecuritySummary;
       const serverData=await sv.json() as ServerSummary;
-      setUsers(u.users); setEvents(a.events); setAuditTotal(a.total ?? a.events.length); setAuditOffset(0); setRoles(r.roles); setPermissionCatalog(r.available_permissions); setAclRules(acl.rules); setSessions(sessionData.sessions); setSessionTotal(sessionData.total); setSecuritySummary(securityData); setServerSummary(serverData);
+      const networkData=await nh.json() as NetworkHealth;
+      setUsers(u.users); setEvents(a.events); setAuditTotal(a.total ?? a.events.length); setAuditOffset(0); setRoles(r.roles); setPermissionCatalog(r.available_permissions); setAclRules(acl.rules); setSessions(sessionData.sessions); setSessionTotal(sessionData.total); setSecuritySummary(securityData); setServerSummary(serverData); setNetworkHealth(networkData);
     } catch(e) { setError(e instanceof Error ? e.message : 'Administration request failed.'); }
     finally { setBusy(false); }
   }
@@ -498,6 +502,18 @@ export function CentralAdminPanel({ role }: { role: string }) {
               <div style={{padding:10,border:'1px solid var(--border, #334155)',borderRadius:8}}><small>Authenticated activity · {serverSummary.telemetry.window_minutes} min</small><div style={{fontSize:20,fontWeight:700}}>{serverSummary.telemetry.recent_authenticated_activity}</div></div>
               <div style={{padding:10,border:'1px solid var(--border, #334155)',borderRadius:8}}><small>Authentication failures · {serverSummary.telemetry.window_minutes} min</small><div style={{fontSize:20,fontWeight:700}}>{serverSummary.telemetry.recent_auth_failures}</div></div>
             </div>
+            {networkHealth && <>
+              <div style={{display:'grid',gap:6,padding:12,border:'1px solid var(--border, #334155)',borderRadius:8}}>
+                <strong>Existing Central Network Health Dashboard</strong>
+                <div>Overall status: {networkHealth.overall_status} · Uptime: {Math.floor(networkHealth.uptime_seconds/3600)}h {Math.floor((networkHealth.uptime_seconds%3600)/60)}m · Build: {networkHealth.build_version}</div>
+                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:8}}>
+                  {Object.entries(networkHealth.services).map(([name,service])=><div key={name} style={{padding:8,border:'1px solid var(--border, #334155)',borderRadius:6}}><strong>{name.replaceAll('_',' ')}</strong><div>{service.status}</div>{service.detail && <small>{service.detail}</small>}</div>)}
+                </div>
+                <div>Go {networkHealth.runtime.go_version} · Goroutines {networkHealth.runtime.goroutines} · Heap {Math.round(networkHealth.runtime.heap_alloc_bytes/1048576)} MB / {Math.round(networkHealth.runtime.heap_sys_bytes/1048576)} MB</div>
+                <div>Scanner: {networkHealth.scanner.state}{networkHealth.scanner.last_scan ? ' · '+networkHealth.scanner.last_scan.scanned+'/'+networkHealth.scanner.last_scan.total+' scanned · '+networkHealth.scanner.last_scan.errors+' errors' : ''}</div>
+                <small>Service statuses come from the existing server health handler. Unknown services remain unknown; no client-side probe is inferred.</small>
+              </div>
+            </>}
             <div><strong>Entitlement expiry:</strong> {serverSummary.license_entitlement.expires_at ? new Date(serverSummary.license_entitlement.expires_at*1000).toLocaleString() : 'Unknown'} <span>· Features: {serverSummary.license_entitlement.features.join(', ') || 'Unavailable'}</span></div>
           </>}
         </section>
