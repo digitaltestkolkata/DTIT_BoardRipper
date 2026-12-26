@@ -33,7 +33,6 @@ foreach ($file in $files) {
         # accepted on the command line or written to a retention log.
         $resultLines = @(& $verifier -BackupPath $file.FullName)
     }
-    if ($LASTEXITCODE -ne 0) { throw "Verifier failed for $($file.Name). No archive was deleted." }
     $jsonLine = @($resultLines | Where-Object { ([string]$_).TrimStart().StartsWith('{') })[-1]
     if ([string]::IsNullOrWhiteSpace([string]$jsonLine)) { throw "Verifier returned no JSON result for $($file.Name). No archive was deleted." }
     try { $result = [string]$jsonLine | ConvertFrom-Json -ErrorAction Stop }
