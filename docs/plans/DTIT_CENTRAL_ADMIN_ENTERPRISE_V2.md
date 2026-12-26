@@ -197,6 +197,7 @@ Gate: Cross-service License Server identity backup/restore, retention policy, re
 - Added a populated-database reopen compatibility test proving existing user identity, session, entitlement and explicit ACL rows survive reopening without schema replacement.
 - Existing audit pagination remains bounded at 50 rows per page; session API/UI pagination is bounded at 100 rows per page and 500 rows per API request.
 - Administration refresh remains operator-triggered; no unbounded background polling was added.
+- Optional Security Center, Server Management and Network Health panels degrade independently; their failure no longer blocks core user/role/ACL/session administration.
 - A true 50+ simultaneous LAN-client load test, populated legacy database migration/recovery test, full accessibility audit, race-enabled Go run, Windows runtime validation and complete CI pass remain pending.
 
 Gate: P8 is not complete until all phase gates and scale/runtime checks pass.
