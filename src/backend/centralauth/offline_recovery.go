@@ -81,9 +81,9 @@ func ResetSuperAdminPasswordOffline(ctx context.Context, databasePath, newPasswo
 	if err := tx.Commit(); err != nil { return 0, fmt.Errorf("commit recovery transaction: %w", err) }
 
 	// The server must be stopped by the invoking local recovery wrapper. A
-	// checkpoint makes the committed change durable in the primary DB file.
+	// checkpoint consolidates the committed WAL transaction into the primary DB file.
 	if _, err := db.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
-		return revoked, fmt.Errorf("password changed but SQLite WAL checkpoint failed; keep server stopped and inspect the database: %w", err)
+		return revoked, fmt.Errorf("password was committed but SQLite WAL checkpoint was deferred; the WAL remains available for SQLite recovery: %w", err)
 	}
 	return revoked, nil
 }
