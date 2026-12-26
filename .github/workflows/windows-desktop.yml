@@ -20,8 +20,6 @@ on:
       - fix/license-studio-manager-offline-activation
       - feature/dtit-lan-only-50plus
       - feature/dtit-lan6-health-dashboard
-      - fix/standalone-no-central-login
-      - feature/central-admin-enterprise-v2
     paths:
       - "desktop/**"
       - "src/frontend/**"
