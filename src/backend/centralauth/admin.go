@@ -221,7 +221,7 @@ func (s *Store) ListUsers(ctx context.Context) ([]map[string]any,error) {
 }
 
 func (s *Store) ChangePassword(ctx context.Context,id int64,currentPassword,newPassword string) error {
-	if id<=0 || !validPassword(newPassword) { return fmt.Errorf("password must contain 4 to 14 characters") }
+	if id<=0 || !validPassword(newPassword) { return fmt.Errorf("password must contain 12 to 256 characters") }
 	var stored []byte
 	var enabled int
 	if err:=s.db.QueryRowContext(ctx,"SELECT password_hash,enabled FROM central_users WHERE id=?",id).Scan(&stored,&enabled); err!=nil { return err }
@@ -359,7 +359,7 @@ func (h *Handler) serveAdmin(w http.ResponseWriter,r *http.Request) {
 		if raw,ok:=body["password"]; ok { if err:=json.Unmarshal(raw,&password); err!=nil { http.Error(w,"invalid password",400); return } }
 		var enabled *bool
 		if raw,ok:=body["enabled"]; ok { var v bool; if err:=json.Unmarshal(raw,&v); err!=nil { http.Error(w,"invalid enabled flag",400); return }; enabled=&v }
-		if password!="" && !validPassword(password) { http.Error(w,"password must contain 4 to 14 characters",400); return }
+		if password!="" && !validPassword(password) { http.Error(w,"password must contain 12 to 256 characters",400); return }
 		if err:=h.Store.UpdateUser(r.Context(),id,password,enabled); err!=nil { http.Error(w,err.Error(),400); return }
 		h.Store.Audit(r.Context(),p,clientIP(r),"user_updated",fmt.Sprintf("user:%d",id),200)
 		writeJSON(w,200,map[string]any{"updated":true,"sessions_revoked":true})
