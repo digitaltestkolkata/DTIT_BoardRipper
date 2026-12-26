@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory=$true)][string]$EvidenceDirectory,
     [ValidateRange(2,200)][int]$MinimumClients = 50,
     [ValidateRange(0,100)][double]$MaxFailurePercent = 1,
+    [ValidateRange(1,24)][int]$MaxEvidenceWindowHours = 2,
     [string]$ReportPath
 )
 $ErrorActionPreference = 'Stop'
@@ -14,6 +15,7 @@ $reports = [System.Collections.Generic.List[object]]::new()
 $clientIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $machineNames = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $targets = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+$evidenceTimes = [System.Collections.Generic.List[DateTimeOffset]]::new()
 $latencies = [System.Collections.Generic.List[double]]::new()
 [long]$totalRequests = 0
 [long]$successfulRequests = 0
@@ -26,21 +28,33 @@ foreach ($file in $files) {
         if ($null -eq $report.$required) { throw "Evidence field '$required' missing in $($file.Name)" }
     }
     if ([string]::IsNullOrWhiteSpace([string]$report.client_id) -or [string]::IsNullOrWhiteSpace([string]$report.machine_name)) { throw "Client identity missing in $($file.Name)" }
+    $parsedTime = [DateTimeOffset]::MinValue
+    if (-not [DateTimeOffset]::TryParse([string]$report.generated_utc,[ref]$parsedTime)) { throw "Invalid generated_utc timestamp in $($file.Name)" }
+    $evidenceTimes.Add($parsedTime)
     if (-not $clientIds.Add([string]$report.client_id)) { throw "Duplicate client_id: $($report.client_id)" }
     if (-not $machineNames.Add([string]$report.machine_name)) { throw "Duplicate physical machine_name: $($report.machine_name)" }
     [void]$targets.Add([string]$report.target)
     if ([int]$report.total_requests -lt 1 -or [int]$report.successful_requests -lt 0 -or [int]$report.failed_requests -lt 0 -or ([int]$report.successful_requests + [int]$report.failed_requests) -ne [int]$report.total_requests) { throw "Inconsistent request counters in $($file.Name)" }
     if (@($report.request_results).Count -ne [int]$report.total_requests) { throw "Request detail count mismatch in $($file.Name)" }
+    [int]$observedSuccess = 0
+    [int]$observedFailure = 0
     foreach ($request in @($report.request_results)) {
-        if ([double]$request.latency_ms -lt 0 -or [int]$request.status -lt 0) { throw "Invalid request measurement in $($file.Name)" }
-        if ([int]$request.status -ge 200 -and [int]$request.status -lt 300) { $latencies.Add([double]$request.latency_ms) }
+        $latency = 0.0
+        $status = -1
+        if (-not [double]::TryParse([string]$request.latency_ms,[ref]$latency) -or -not [int]::TryParse([string]$request.status,[ref]$status) -or $latency -lt 0 -or $status -lt 0) { throw "Invalid request measurement in $($file.Name)" }
+        if ($status -ge 200 -and $status -lt 300) { $observedSuccess++; $latencies.Add($latency) } else { $observedFailure++ }
     }
+    if ($observedSuccess -ne [int]$report.successful_requests -or $observedFailure -ne [int]$report.failed_requests) { throw "Request status totals do not match summary counters in $($file.Name)" }
+    $expectedFailurePercent = 100.0 * $observedFailure / [int]$report.total_requests
+    if ([Math]::Abs($expectedFailurePercent - [double]$report.failure_percent) -gt 0.02) { throw "failure_percent does not match request details in $($file.Name)" }
     $totalRequests += [long]$report.total_requests
     $successfulRequests += [long]$report.successful_requests
     $failedRequests += [long]$report.failed_requests
     $reports.Add([pscustomobject]@{client_id=[string]$report.client_id;machine_name=[string]$report.machine_name;generated_utc=[string]$report.generated_utc;total_requests=[int]$report.total_requests;successful_requests=[int]$report.successful_requests;failed_requests=[int]$report.failed_requests;failure_percent=[double]$report.failure_percent;evidence_file=$file.Name})
 }
 if ($targets.Count -ne 1) { throw "Evidence contains $($targets.Count) different targets; combine only one Central Server test run at a time." }
+$timeSkew = ($evidenceTimes | Measure-Object -Maximum).Maximum - ($evidenceTimes | Measure-Object -Minimum).Minimum
+if ($timeSkew.TotalHours -gt $MaxEvidenceWindowHours) { throw "Evidence time span $([Math]::Round($timeSkew.TotalHours,2))h exceeds configured maximum $MaxEvidenceWindowHours hours." }
 if ($clientIds.Count -lt $MinimumClients -or $machineNames.Count -lt $MinimumClients) { throw "Need $MinimumClients distinct client IDs and physical machine names." }
 $failurePercent = if ($totalRequests -gt 0) { 100.0 * $failedRequests / $totalRequests } else { 100.0 }
 if ($latencies.Count -gt 0) {
@@ -58,6 +72,9 @@ $result = [pscustomobject]@{
     distinct_clients=$clientIds.Count
     distinct_physical_machines=$machineNames.Count
     minimum_clients_required=$MinimumClients
+    max_evidence_window_hours=$MaxEvidenceWindowHours
+    evidence_window_start_utc=($evidenceTimes | Measure-Object -Minimum).Minimum.ToString('o')
+    evidence_window_end_utc=($evidenceTimes | Measure-Object -Maximum).Maximum.ToString('o')
     total_requests=$totalRequests
     successful_requests=$successfulRequests
     failed_requests=$failedRequests
