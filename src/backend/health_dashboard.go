@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"os"
 	"runtime"
 	"runtime/debug"
 	"time"
@@ -69,14 +68,7 @@ func centralNetworkHealthHandler(auth *centralauth.Handler, scanner *databank.Sc
 		}
 		_ = buildInfo
 
-		rootState := healthService{Status: "unknown"}
-		if scanner != nil {
-			if info, statErr := os.Stat(scanner.ScanRoot()); statErr == nil && info.IsDir() {
-				rootState = healthService{Status: "healthy"}
-			} else {
-				rootState = healthService{Status: "inaccessible", Detail: "Configured Library directory is unavailable"}
-			}
-		}
+		rootState := healthService{Status: "unknown", Detail: "Library path health is not probed here to avoid blocking on unavailable network or removable drives"}
 		pdfState := healthService{Status: "disabled"}
 		if pdfIndexEnabled { pdfState = healthService{Status: "healthy"} }
 		scanState := "idle"
@@ -91,7 +83,6 @@ func centralNetworkHealthHandler(auth *centralauth.Handler, scanner *databank.Sc
 			"mdns": {Status: "unknown", Detail: "Advertiser lifecycle telemetry is not yet exposed"},
 		}
 		overall := "healthy"
-		if rootState.Status != "healthy" { overall = "degraded" }
 
 		payload := map[string]any{
 			"generated_at": time.Now().UTC().Format(time.RFC3339Nano),
@@ -113,6 +104,7 @@ func centralNetworkHealthHandler(auth *centralauth.Handler, scanner *databank.Sc
 			},
 			"clients": clients,
 		}
+		auth.Store.Audit(r.Context(), principal, r.RemoteAddr, "network_health_view", "/api/admin/network/health", http.StatusOK)
 		writeHealthJSON(w, http.StatusOK, payload)
 	}
 }
