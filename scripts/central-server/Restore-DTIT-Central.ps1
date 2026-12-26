@@ -15,6 +15,7 @@ $stopped = $false
 $serverRunning = $true
 $oldMoved = $false
 $newMoved = $false
+$restoreFailed = $false
 $oldRoot = "$DataRoot.pre-restore.$([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ'))"
 $failedRoot = "$DataRoot.failed-restore.$([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ'))"
 function Test-CentralHealth {
@@ -85,6 +86,7 @@ try {
         if (-not (Test-CentralHealth)) { throw 'Central Server did not pass the post-restore HTTPS health check.' }
         $serverRunning = $true
     } catch {
+        $restoreFailed = $true
         $restoreFailure = $_.Exception.Message
         try { & $StopScript } catch { }
         $serverRunning = $false
@@ -110,7 +112,7 @@ try {
     Write-Host "Restore succeeded. Previous data retained at: $oldRoot" -ForegroundColor Green
 } finally {
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
-    if ($stopped -and -not $serverRunning -and (Test-Path -LiteralPath $DataRoot)) {
+    if ($stopped -and -not $serverRunning -and -not $restoreFailed -and (Test-Path -LiteralPath $DataRoot)) {
         try { & $StartScript; if (Test-CentralHealth) { $serverRunning = $true } } catch { Write-Warning ('Central Server restart after restore cleanup failed: ' + $_.Exception.Message) }
     }
 }
