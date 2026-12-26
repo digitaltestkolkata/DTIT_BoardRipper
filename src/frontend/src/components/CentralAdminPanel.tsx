@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import './CentralAdminPanel.css';
 
 type AdminUser = { id: number; username: string; role: string; role_id: number; enabled: boolean; created_at: string };
@@ -26,6 +26,25 @@ const cell: CSSProperties = { padding: '8px 9px', borderBottom: '1px solid var(-
 
 export function CentralAdminPanel({ role }: { role: string }) {
   const [open,setOpen]=useState(false);
+  const dialogRef=useRef<HTMLElement|null>(null);
+  useEffect(()=>{
+    if(!open) return;
+    const previous=document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog=dialogRef.current;
+    const getFocusable=()=>dialog ? Array.from(dialog.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(el=>el.offsetParent!==null) : [];
+    getFocusable()[0]?.focus();
+    const onKeyDown=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){ event.preventDefault(); setOpen(false); return; }
+      if(event.key!=='Tab') return;
+      const items=getFocusable();
+      if(items.length===0){ event.preventDefault(); return; }
+      const first=items[0],last=items[items.length-1];
+      if(event.shiftKey && document.activeElement===first){ event.preventDefault(); last.focus(); }
+      else if(!event.shiftKey && document.activeElement===last){ event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown',onKeyDown);
+    return ()=>{ document.removeEventListener('keydown',onKeyDown); previous?.focus(); };
+  },[open]);
   const [activeSection,setActiveSection]=useState('accounts');
   const adminSections=[{id:'accounts',label:'Users'},{id:'roles',label:'Roles & permissions'},{id:'acl',label:'Vault access'},{id:'folders',label:'Folders'},{id:'sessions',label:'Active sessions'},{id:'security',label:'Security center'},{id:'server',label:'Server management'},{id:'backup',label:'Backup & recovery'},{id:'audit',label:'Audit center'}];
   const [users,setUsers]=useState<AdminUser[]>([]);
@@ -302,21 +321,21 @@ export function CentralAdminPanel({ role }: { role: string }) {
 
   if(role!=='super_admin') return null;
   return <>
-    <button onClick={()=>setOpen(true)} style={{border:'1px solid #64748b',borderRadius:6,padding:'5px 8px',cursor:'pointer',background:'#1e293b',color:'white'}}>Administration</button>
+    <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)} style={{border:'1px solid #64748b',borderRadius:6,padding:'5px 8px',cursor:'pointer',background:'#1e293b',color:'white'}}>Administration</button>
     {open && <div style={panel} role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false);}}>
-      <section className="dtit-admin-dialog" style={card} role="dialog" aria-modal="true" aria-labelledby="central-admin-title">
+      <section ref={dialogRef} className="dtit-admin-dialog" style={card} role="dialog" aria-modal="true" aria-labelledby="central-admin-title">
         <header style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}>
           <div><div className="dtit-admin-eyebrow">SUPER ADMIN CONTROL CENTER</div><h2 id="central-admin-title" className="dtit-admin-title">Central administration</h2><div className="dtit-admin-subtitle">Identity · Access · Vault · Security · Audit</div></div>
           <div style={{display:'flex',gap:8}}><button disabled={busy} onClick={()=>void load()}>Refresh</button><button onClick={()=>setOpen(false)}>Close</button></div>
         </header>
         <nav className="dtit-admin-nav" aria-label="Administration sections">{adminSections.map(item=><button key={item.id} type="button" aria-current={activeSection===item.id?'page':undefined} className={activeSection===item.id?'is-active':''} onClick={()=>{setActiveSection(item.id);document.getElementById('dtit-admin-'+item.id)?.scrollIntoView({behavior:'smooth',block:'start'});}}>{item.label}</button>)}</nav>
         <p className="dtit-admin-intro" style={{margin:0,fontSize:12,color:'var(--text-secondary, #9ca3af)'}}>Dynamic user accounts. The initial setup creates the owner account structure; additional Users can be added here. Disabling an account or resetting its password revokes all active sessions for that account.</p>
-        {error && <div role="alert" style={{padding:10,borderRadius:7,background:'#7f1d1d33',color:'#fca5a5',fontSize:12}}>{error}</div>}
+        {error && <div role="alert" aria-live="assertive" style={{padding:10,borderRadius:7,background:'#7f1d1d33',color:'#fca5a5',fontSize:12}}>{error}</div>}
         <section id="dtit-admin-accounts" className="dtit-admin-section" style={{display:'grid',gap:8}}>
           <div className="dtit-admin-section-heading"><div><h3 style={{margin:0,fontSize:14}}>User accounts</h3><span>{filteredUsers.length} of {users.length} accounts shown</span></div><span className="dtit-admin-count">{users.filter(u=>u.enabled).length} enabled</span></div>
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
-            <input value={newUsername} onChange={e=>setNewUsername(e.target.value)} placeholder="New username" autoComplete="off" style={{flex:'1 1 160px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
-            <input type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Password (12+ characters)" autoComplete="new-password" style={{flex:'1 1 240px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
+            <input aria-label="New username" value={newUsername} onChange={e=>setNewUsername(e.target.value)} placeholder="New username" autoComplete="off" style={{flex:'1 1 160px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
+            <input aria-label="New user password" type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Password (12+ characters)" autoComplete="new-password" style={{flex:'1 1 240px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
             <button disabled={busy || !newUsername.trim() || (newPassword.length<12 || newPassword.length>256)} onClick={()=>void createUser()}>Create user</button>
           </div>
           <div className="dtit-admin-user-filters" aria-label="Filter user accounts">
@@ -334,7 +353,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
               <tbody>{filteredUsers.map(u=><tr key={u.id}>
                 <td style={cell}>{u.username}</td><td style={cell}>{u.role}</td><td style={cell}>{u.enabled?'Enabled':'Disabled'}</td>
                 <td style={cell}><div style={{display:'flex',gap:5,minWidth:220}}>
-                  <input type="password" value={passwords[u.id]||''} onChange={e=>setPasswords(old=>({...old,[u.id]:e.target.value}))} placeholder="12+ characters" style={{minWidth:0,width:'100%',padding:6,borderRadius:5,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
+                  <input aria-label={`Reset password for ${u.username}`} type="password" value={passwords[u.id]||''} onChange={e=>setPasswords(old=>({...old,[u.id]:e.target.value}))} placeholder="12+ characters" style={{minWidth:0,width:'100%',padding:6,borderRadius:5,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
                   <button disabled={busy} onClick={()=>void resetPassword(u)}>Reset</button>
                 </div></td>
                 <td style={cell}>{u.role==='user' ? <button disabled={busy} onClick={()=>void setEnabled(u)}>{u.enabled?'Disable':'Enable'}</button> : 'Protected'}</td>
@@ -345,8 +364,8 @@ export function CentralAdminPanel({ role }: { role: string }) {
         <section id="dtit-admin-roles" className="dtit-admin-section" style={{display:'grid',gap:10}}>
           <h3 style={{margin:0,fontSize:14}}>Custom roles & permissions</h3>
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
-            <input value={roleName} disabled={editingRoleId!==null} onChange={e=>setRoleName(e.target.value)} placeholder="Role name (e.g. boardviewer)" style={{flex:'1 1 180px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
-            <input value={roleDescription} disabled={editingRoleId!==null} onChange={e=>setRoleDescription(e.target.value)} placeholder="Description (optional)" style={{flex:'2 1 240px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
+            <input aria-label="Role name" value={roleName} disabled={editingRoleId!==null} onChange={e=>setRoleName(e.target.value)} placeholder="Role name (e.g. boardviewer)" style={{flex:'1 1 180px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
+            <input aria-label="Role description" value={roleDescription} disabled={editingRoleId!==null} onChange={e=>setRoleDescription(e.target.value)} placeholder="Description (optional)" style={{flex:'2 1 240px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
             {editingRoleId!==null
               ? <><button disabled={busy} onClick={()=>void saveRolePermissions()}>Save permission changes</button><button disabled={busy} onClick={()=>{setEditingRoleId(null);setRoleName('');setRoleDescription('');setRolePermissions([]);}}>Cancel</button></>
               : <button disabled={busy || roleName.trim().length<2} onClick={()=>void createRole()}>Create role</button>}
