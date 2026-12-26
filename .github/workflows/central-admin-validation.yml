@@ -6,6 +6,8 @@ on:
       - feature/central-admin-enterprise-v2
     paths:
       - "src/backend/centralauth/**"
+      - "src/backend/cmd/central-recovery/**"
+      - "installer/central-server.iss"
       - "src/frontend/src/components/CentralAdminPanel.*"
       - "scripts/central-server/**"
       - "scripts/license-server/**"
