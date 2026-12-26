@@ -56,7 +56,7 @@ export function CentralNetworkDashboard() {
     }
   }, [snapshot]);
 
-  useEffect(() => () => { mounted.current = false; }, []);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     if (!open) return;
     void refresh();
