@@ -19,10 +19,10 @@ func TestAuditCenterFilteringAndPagination(t *testing.T) {
 	}
 	result:=201
 	filters:=auditQuery{username:"repair",action:"user_created",result:&result}
-	first,total,err:=s.queryAudit(filters,1,0)
+	first,total,err:=s.queryAudit(ctx,filters,1,0)
 	if err!=nil { t.Fatal(err) }
 	if total!=2 || len(first)!=1 { t.Fatalf("expected first page 1 of 2, got len=%d total=%d",len(first),total) }
-	second,total,err:=s.queryAudit(filters,1,1)
+	second,total,err:=s.queryAudit(ctx,filters,1,1)
 	if err!=nil { t.Fatal(err) }
 	if total!=2 || len(second)!=1 || first[0]["id"]==second[0]["id"] { t.Fatalf("pagination repeated or omitted records: first=%#v second=%#v",first,second) }
 }
