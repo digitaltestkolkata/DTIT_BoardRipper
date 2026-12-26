@@ -190,3 +190,13 @@ Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain 
 
 Gate: Cross-service License Server identity backup/restore, retention policy, restore rehearsal, populated-data recovery validation, Go/frontend tests, Windows CI and runtime checks remain pending. P7 is not declared complete until those gates pass.
 
+### P8 — Hardening and scale validation (partial implementation committed; verification pending)
+
+- Added 100-row Active Sessions UI pagination, refresh controls and accessible current-section navigation state.
+- Added a 50-concurrent-operation backend regression test exercising session inventory, security summary and default-deny ACL evaluation.
+- Existing audit pagination remains bounded at 50 rows per page; session API pagination is bounded at 500 rows per request.
+- Administration refresh remains operator-triggered; no unbounded background polling was added.
+- A true 50+ simultaneous LAN-client load test, populated legacy database migration/recovery test, full accessibility audit, race-enabled Go run, Windows runtime validation and complete CI pass remain pending.
+
+Gate: P8 is not complete until all phase gates and scale/runtime checks pass.
+
