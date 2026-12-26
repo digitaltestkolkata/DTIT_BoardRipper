@@ -1,0 +1,94 @@
+package centralauth
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestActiveSessionInventoryAndTargetedRevocation(t *testing.T) {
+	s,accounts:=testStore(t)
+	ctx:=context.Background()
+	testBootstrap(t,s,accounts)
+	adminToken,_,err:=s.Login(ctx,"rootadmin",accounts[0].Password)
+	if err!=nil { t.Fatal(err) }
+	userToken,_,err:=s.Login(ctx,"repair1",accounts[1].Password)
+	if err!=nil { t.Fatal(err) }
+	secondUserToken,_,err:=s.Login(ctx,"repair1",accounts[1].Password)
+	if err!=nil { t.Fatal(err) }
+
+	sessions,total,err:=s.ListActiveSessions(ctx,adminToken,100,0)
+	if err!=nil { t.Fatal(err) }
+	if total!=3 || len(sessions)!=3 { t.Fatalf("expected three active sessions, got total=%d len=%d",total,len(sessions)) }
+	var targetID int64
+	var adminCurrent bool
+	for _,session:=range sessions {
+		if session.Username=="repair1" && targetID==0 { targetID=session.ID }
+		if session.Username=="rootadmin" { adminCurrent=session.Current }
+	}
+	if targetID<=0 || !adminCurrent { t.Fatalf("session identity/current marker missing: %#v",sessions) }
+
+	h:=NewHandler(s,"setup-secret")
+	router:=h.Middleware(h)
+	call:=func(method,path,token string)*httptest.ResponseRecorder {
+		req:=httptest.NewRequest(method,path,nil)
+		req.Header.Set("Authorization","Bearer "+token)
+		rec:=httptest.NewRecorder()
+		router.ServeHTTP(rec,req)
+		return rec
+	}
+	if rec:=call(http.MethodGet,"/api/central/sessions",userToken); rec.Code!=http.StatusForbidden {
+		t.Fatalf("regular user session inventory status=%d",rec.Code)
+	}
+	rec:=call(http.MethodGet,"/api/central/sessions?limit=100&offset=0",adminToken)
+	if rec.Code!=http.StatusOK { t.Fatalf("Super Admin session inventory status=%d body=%s",rec.Code,rec.Body.String()) }
+	if strings.Contains(rec.Body.String(),userToken) || strings.Contains(rec.Body.String(),"token_hash") {
+		t.Fatal("session inventory exposed token material")
+	}
+	var payload struct { Sessions []activeSession `json:"sessions"`; Total int `json:"total"` }
+	if err:=json.Unmarshal(rec.Body.Bytes(),&payload); err!=nil { t.Fatal(err) }
+	if payload.Total!=3 || len(payload.Sessions)!=3 { t.Fatalf("unexpected inventory payload: %#v",payload) }
+
+	if rec:=call(http.MethodDelete,fmt.Sprintf("/api/central/sessions/%d",targetID),adminToken); rec.Code!=http.StatusOK {
+		t.Fatalf("targeted revoke status=%d body=%s",rec.Code,rec.Body.String())
+	}
+	if _,err:=s.Authenticate(ctx,userToken); err==nil { t.Fatal("targeted revoked session still authenticates") }
+	if _,err:=s.Authenticate(ctx,secondUserToken); err!=nil { t.Fatalf("targeted revoke affected a different session: %v",err) }
+}
+
+func TestRevokeAllUserSessionsIsSuperAdminOnlyAndAudited(t *testing.T) {
+	s,accounts:=testStore(t)
+	ctx:=context.Background()
+	testBootstrap(t,s,accounts)
+	adminToken,_,err:=s.Login(ctx,"rootadmin",accounts[0].Password)
+	if err!=nil { t.Fatal(err) }
+	userToken,_,err:=s.Login(ctx,"repair1",accounts[1].Password)
+	if err!=nil { t.Fatal(err) }
+	_,_,err=s.Login(ctx,"repair1",accounts[1].Password)
+	if err!=nil { t.Fatal(err) }
+	userID,err:=s.dbUserID(ctx,"repair1")
+	if err!=nil { t.Fatal(err) }
+
+	h:=NewHandler(s,"setup-secret")
+	router:=h.Middleware(h)
+	call:=func(token string)*httptest.ResponseRecorder {
+		req:=httptest.NewRequest(http.MethodPost,fmt.Sprintf("/api/central/users/%d/sessions/revoke-all",userID),nil)
+		req.Header.Set("Authorization","Bearer "+token)
+		rec:=httptest.NewRecorder()
+		router.ServeHTTP(rec,req)
+		return rec
+	}
+	if rec:=call(userToken); rec.Code!=http.StatusForbidden { t.Fatalf("regular user revoke-all status=%d",rec.Code) }
+	rec:=call(adminToken)
+	if rec.Code!=http.StatusOK || !strings.Contains(rec.Body.String(),"\"count\":2") {
+		t.Fatalf("Super Admin revoke-all response: status=%d body=%s",rec.Code,rec.Body.String())
+	}
+	if _,err:=s.Authenticate(ctx,userToken); err==nil { t.Fatal("revoke-all left a user session active") }
+	var events int
+	if err:=s.db.QueryRowContext(ctx,"SELECT COUNT(*) FROM central_audit WHERE action='user_sessions_revoked'").Scan(&events); err!=nil { t.Fatal(err) }
+	if events!=1 { t.Fatalf("expected one audited revoke-all event, got %d",events) }
+}
