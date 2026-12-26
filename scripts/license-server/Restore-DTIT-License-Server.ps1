@@ -82,9 +82,10 @@ try{
  Write-Host 'License Server restore succeeded. Signing identity, database and TLS health verified.' -ForegroundColor Green
  Write-Host "Restored files: $($installed.Count). Existing data was not overwritten."
 }catch{
+ $restoreCause=$_.Exception.Message
  if($installed.Count -gt 0){
   try { & $rollback -DataRoot $root -InstalledFiles @($installed) -StopScript (Join-Path $scriptRoot 'Stop-DTIT-License-Server.ps1') | Out-Null }
-  catch { throw ('Restore failed and rollback could not safely stop the License Server. Newly restored files were retained for manual recovery; do not delete them while the service may be running. Rollback error: '+$_.Exception.Message+' Original cause: '+$Error[0].Exception.Message) }
+  catch { throw ('Restore failed and rollback could not safely stop the License Server. Newly restored files were retained for manual recovery; do not delete them while the service may be running. Rollback error: '+$_.Exception.Message+' Original cause: '+$restoreCause) }
  }
  throw
 }finally{
