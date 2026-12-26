@@ -292,6 +292,7 @@ func (s *Store) AuditSystem(ctx context.Context,username,ip,action,resource stri
 func (h *Handler) serveAdmin(w http.ResponseWriter,r *http.Request) {
 	p,ok:=FromContext(r.Context())
 	if !ok || p.Role!=RoleSuperAdmin { http.Error(w,"forbidden",403); return }
+	if r.URL.Path=="/api/central/audit" { h.serveAuditCenter(w,r,p); return }
 	switch {
 	case r.URL.Path=="/api/central/vault-acl/effective" && r.Method==http.MethodGet:
 		userID,err:=strconv.ParseInt(r.URL.Query().Get("user_id"),10,64)
