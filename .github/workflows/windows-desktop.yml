@@ -73,6 +73,9 @@ jobs:
           $ErrorActionPreference = "Stop"
           $files = @(
             "scripts/central-server/Start-DTIT-Central-Manager-GUI.ps1",
+            "scripts/central-server/Backup-DTIT-Central.ps1",
+            "scripts/central-server/Restore-DTIT-Central.ps1",
+            "scripts/central-server/Restore-DTIT-Central-UI.ps1",
             "scripts/central-server/Test-DTIT-Central-Backup.ps1",
             "scripts/license-server/Issue-DTIT-Activation-License-UI.ps1",
             "scripts/license-server/Initialize-DTIT-License-Server-UI.ps1",
