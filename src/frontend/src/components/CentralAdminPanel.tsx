@@ -40,6 +40,8 @@ export function CentralAdminPanel({ role }: { role: string }) {
   const [aclInherit,setAclInherit]=useState(true);
   const [roles,setRoles]=useState<AdminRole[]>([]);
   const [permissionCatalog,setPermissionCatalog]=useState<PermissionCatalog>({});
+  const [permissionSearch,setPermissionSearch]=useState('');
+  const [compareRoleID,setCompareRoleID]=useState('');
   const [roleName,setRoleName]=useState('');
   const [roleDescription,setRoleDescription]=useState('');
   const [rolePermissions,setRolePermissions]=useState<string[]>([]);
@@ -188,6 +190,8 @@ export function CentralAdminPanel({ role }: { role: string }) {
     } catch(e) { setError(e instanceof Error ? e.message : 'Password reset failed.'); setBusy(false); }
   }
 
+  const filteredPermissions=Object.entries(permissionCatalog).filter(([key,description])=>{const q=permissionSearch.trim().toLowerCase();return !q || key.toLowerCase().includes(q) || description.toLowerCase().includes(q);});
+  const selectedCompareRole=roles.find(r=>String(r.id)===compareRoleID);
   const filteredUsers=users.filter(user=>{
     const q=userSearch.trim().toLowerCase();
     const matchesSearch=!q || user.username.toLowerCase().includes(q) || String(user.id).includes(q);
@@ -247,12 +251,27 @@ export function CentralAdminPanel({ role }: { role: string }) {
               ? <><button disabled={busy} onClick={()=>void saveRolePermissions()}>Save permission changes</button><button disabled={busy} onClick={()=>{setEditingRoleId(null);setRoleName('');setRoleDescription('');setRolePermissions([]);}}>Cancel</button></>
               : <button disabled={busy || roleName.trim().length<2} onClick={()=>void createRole()}>Create role</button>}
           </div>
-          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:6}}>
-            {Object.entries(permissionCatalog).map(([key,description])=><label key={key} style={{display:'flex',gap:8,alignItems:'flex-start',fontSize:12,padding:7,border:'1px solid #334155',borderRadius:6}}>
-              <input type="checkbox" checked={rolePermissions.includes(key)} onChange={e=>setRolePermissions(old=>e.target.checked?[...old,key]:old.filter(x=>x!==key))} />
-              <span><strong>{key}</strong><br/><span style={{color:'#9ca3af'}}>{description}</span></span>
-            </label>)}
+          <div className="dtit-admin-permission-tools">
+            <input aria-label="Search permissions" value={permissionSearch} onChange={e=>setPermissionSearch(e.target.value)} placeholder="Search permissions by name or description…" />
+            <span>{rolePermissions.length} selected · {filteredPermissions.length} shown</span>
           </div>
+          <div className="dtit-admin-permission-grid">
+            {filteredPermissions.map(([key,description])=><label key={key} className="dtit-admin-permission">
+              <input type="checkbox" checked={rolePermissions.includes(key)} onChange={e=>setRolePermissions(old=>e.target.checked?[...old,key]:old.filter(x=>x!==key))} />
+              <span><strong>{key}</strong><small>{description}</small></span>
+            </label>)}
+            {filteredPermissions.length===0 && <p className="dtit-admin-muted">No permissions match this search.</p>}
+          </div>
+          <div className="dtit-admin-compare">
+            <div><strong>Compare role permissions</strong><small>Read-only comparison; no role assignments are changed.</small></div>
+            <select aria-label="Select role to compare" value={compareRoleID} onChange={e=>setCompareRoleID(e.target.value)}>
+              <option value="">Choose a role…</option>{roles.map(r=><option key={r.id} value={String(r.id)}>{r.name}</option>)}
+            </select>
+          </div>
+          {selectedCompareRole && <div className="dtit-admin-compare-result">
+            <strong>{selectedCompareRole.name}: {selectedCompareRole.permissions.length} permissions</strong>
+            <div className="dtit-admin-compare-list">{Object.keys(permissionCatalog).map(key=><span key={key} className={selectedCompareRole.permissions.includes(key)?'granted':'not-granted'}>{selectedCompareRole.permissions.includes(key)?'✓':'—'} {key}</span>)}</div>
+          </div>}
           <div style={{fontSize:12,color:'#9ca3af'}}>Create a role or edit permissions on an existing role. The Super Admin role is protected; the default User role can be customized.</div>
           <div style={{overflowX:'auto'}}>
             <table style={table}><thead><tr>{['Role','Description','Permissions','Assigned users','Actions'].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead>
