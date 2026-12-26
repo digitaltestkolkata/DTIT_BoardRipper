@@ -7,6 +7,7 @@ type PermissionCatalog = Record<string,string>;
 type ACLRule = { id:number; subject_type:string; subject_id:string; resource_path:string; permission:string; effect:string; inherit:boolean };
 type ACLDecision = { allowed:boolean; permission:string; resource_path:string; matched_rules:ACLRule[]; reason:string };
 type AuditEvent = { id: number; occurred_at: string; username: string; role: string; source_ip: string; action: string; resource: string; result_code: number };
+type AdminSession = { id:number; user_id:number; username:string; role:string; created_at:string; expires_at:string; current:boolean };
 
 const panel: CSSProperties = {
   position: 'fixed', zIndex: 21000, inset: 0, padding: 22, display: 'grid', placeItems: 'center',
@@ -23,12 +24,14 @@ const cell: CSSProperties = { padding: '8px 9px', borderBottom: '1px solid var(-
 export function CentralAdminPanel({ role }: { role: string }) {
   const [open,setOpen]=useState(false);
   const [activeSection,setActiveSection]=useState('accounts');
-  const adminSections=[{id:'accounts',label:'Users'},{id:'roles',label:'Roles & permissions'},{id:'acl',label:'Vault access'},{id:'folders',label:'Folders'},{id:'audit',label:'Audit center'}];
+  const adminSections=[{id:'accounts',label:'Users'},{id:'roles',label:'Roles & permissions'},{id:'acl',label:'Vault access'},{id:'folders',label:'Folders'},{id:'sessions',label:'Active sessions'},{id:'audit',label:'Audit center'}];
   const [users,setUsers]=useState<AdminUser[]>([]);
   const [userSearch,setUserSearch]=useState('');
   const [userRoleFilter,setUserRoleFilter]=useState('all');
   const [userStatusFilter,setUserStatusFilter]=useState('all');
   const [events,setEvents]=useState<AuditEvent[]>([]);
+  const [sessions,setSessions]=useState<AdminSession[]>([]);
+  const [sessionTotal,setSessionTotal]=useState(0);
   const [auditUsername,setAuditUsername]=useState("");
   const [auditAction,setAuditAction]=useState("");
   const [auditResult,setAuditResult]=useState("");
@@ -69,18 +72,20 @@ export function CentralAdminPanel({ role }: { role: string }) {
   async function load() {
     setBusy(true); setError('');
     try {
-      const [ur,ar,rr,cr]=await Promise.all([
+      const [ur,ar,rr,cr,sr]=await Promise.all([
         fetch('/api/central/users',{cache:'no-store'}),
         fetch('/api/central/audit?limit=50&offset=0',{cache:'no-store'}),
         fetch('/api/central/roles',{cache:'no-store'}),
         fetch('/api/central/vault-acl',{cache:'no-store'}),
+        fetch('/api/central/sessions?limit=500&offset=0',{cache:'no-store'}),
       ]);
-      if (!ur.ok || !ar.ok || !rr.ok || !cr.ok) throw new Error('Unable to load Central LAN administration data.');
+      if (!ur.ok || !ar.ok || !rr.ok || !cr.ok || !sr.ok) throw new Error('Unable to load Central LAN administration data.');
       const u=await ur.json() as {users:AdminUser[]};
       const a=await ar.json() as {events:AuditEvent[];total?:number};
       const r=await rr.json() as {roles:AdminRole[];available_permissions:PermissionCatalog};
       const acl=await cr.json() as {rules:ACLRule[]};
-      setUsers(u.users); setEvents(a.events); setAuditTotal(a.total ?? a.events.length); setAuditOffset(0); setRoles(r.roles); setPermissionCatalog(r.available_permissions); setAclRules(acl.rules);
+      const sessionData=await sr.json() as {sessions:AdminSession[];total:number};
+      setUsers(u.users); setEvents(a.events); setAuditTotal(a.total ?? a.events.length); setAuditOffset(0); setRoles(r.roles); setPermissionCatalog(r.available_permissions); setAclRules(acl.rules); setSessions(sessionData.sessions); setSessionTotal(sessionData.total);
     } catch(e) { setError(e instanceof Error ? e.message : 'Administration request failed.'); }
     finally { setBusy(false); }
   }
@@ -122,6 +127,27 @@ export function CentralAdminPanel({ role }: { role: string }) {
       URL.revokeObjectURL(url);
     } catch(e) { setError(e instanceof Error ? e.message : 'Audit export failed.'); }
     finally { setBusy(false); }
+  }
+
+  async function revokeSession(session:AdminSession) {
+    if(session.current) { setError('The current Super Admin session cannot be revoked from this row.'); return; }
+    if(!window.confirm('Revoke this active session for '+session.username+'?')) return;
+    setBusy(true); setError('');
+    try {
+      const response=await fetch('/api/central/sessions/'+session.id,{method:'DELETE'});
+      if(!response.ok) throw new Error(await response.text() || 'Session revocation failed.');
+      await load();
+    } catch(e) { setError(e instanceof Error ? e.message : 'Session revocation failed.'); setBusy(false); }
+  }
+
+  async function revokeUserSessions(userID:number,username:string) {
+    if(!window.confirm('Revoke every active session for '+username+'? If this is your own account, you will need to sign in again.')) return;
+    setBusy(true); setError('');
+    try {
+      const response=await fetch('/api/central/users/'+userID+'/sessions/revoke-all',{method:'POST'});
+      if(!response.ok) throw new Error(await response.text() || 'Revoke-all failed.');
+      await load();
+    } catch(e) { setError(e instanceof Error ? e.message : 'Revoke-all failed.'); setBusy(false); }
   }
 
   async function createUser() {
@@ -392,6 +418,26 @@ export function CentralAdminPanel({ role }: { role: string }) {
             <button disabled={busy || !deleteFolder.trim()} onClick={()=>void folderAction('DELETE',{path:deleteFolder.trim()})}>Delete empty folder</button>
           </div>
           <small style={{color:'var(--text-secondary, #9ca3af)'}}>All paths are relative to the server Vault root. Folder deletion is allowed only when the folder is empty. Every operation is audited.</small>
+        </section>
+        <section id="dtit-admin-sessions" className="dtit-admin-section" style={{display:'grid',gap:8}}>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'wrap'}}>
+            <h3 style={{margin:0,fontSize:14}}>Active sessions ({sessionTotal})</h3>
+            <button disabled={busy} onClick={()=>void load()}>Refresh sessions</button>
+          </div>
+          <small style={{color:'var(--text-secondary, #9ca3af)'}}>Only active, unexpired sessions for enabled accounts are listed. Session tokens and token hashes are never displayed. Client IP is unavailable because the existing session schema does not store it.</small>
+          <div style={{overflow:'auto',maxHeight:330,border:'1px solid var(--border, #334155)',borderRadius:8}}>
+            <table style={table}><thead><tr>{['Account','Role','Created (UTC)','Expires (UTC)','Session','Actions'].map(x=><th key={x} style={{...cell,position:'sticky',top:0,background:'var(--panel, #111827)'}}>{x}</th>)}</tr></thead>
+              <tbody>{sessions.map(s=><tr key={s.id}>
+                <td style={cell}>{s.username} (#{s.user_id})</td><td style={cell}>{s.role}</td><td style={cell}>{s.created_at}</td><td style={cell}>{s.expires_at}</td>
+                <td style={cell}>{s.current?'Current session':'Other session'}</td>
+                <td style={{...cell,whiteSpace:'nowrap'}}>
+                  <button disabled={busy || s.current} onClick={()=>void revokeSession(s)}>Revoke</button>{' '}
+                  <button disabled={busy} onClick={()=>void revokeUserSessions(s.user_id,s.username)}>Revoke all for user</button>
+                </td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          {sessions.length===0 && <div style={{padding:14,color:'#9ca3af'}}>No active sessions found.</div>}
         </section>
         <section id="dtit-admin-audit" className="dtit-admin-section" style={{display:'grid',gap:8}}>
           <h3 style={{margin:0,fontSize:14}}>Recent activity ({events.length})</h3>
