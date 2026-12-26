@@ -4,6 +4,7 @@ package centraldiscovery
 
 import (
 	"context"
+	"bytes"
 	"encoding/binary"
 	"log"
 	"net"
@@ -102,7 +103,7 @@ func Serve(ctx context.Context, hostname string, port uint16) {
 		if n < 12 || binary.BigEndian.Uint16(buf[4:6]) == 0 { continue }
 		// A query must contain the DNS-SD PTR service name. Ignore unrelated
 		// multicast traffic and responses to avoid creating response loops.
-		if binary.BigEndian.Uint16(buf[2:4])&0x8000 != 0 || !strings.Contains(strings.ToLower(string(buf[:n])), serviceName) { continue }
+		if binary.BigEndian.Uint16(buf[2:4])&0x8000 != 0 || !bytes.Contains(bytes.ToLower(buf[:n]), bytes.ToLower(encodeName(serviceName))) { continue }
 		id := binary.BigEndian.Uint16(buf[0:2])
 		response := makeResponse(id, hostname, port)
 		if len(response) > 12 {
