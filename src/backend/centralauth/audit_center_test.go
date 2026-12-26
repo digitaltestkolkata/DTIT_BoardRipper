@@ -63,7 +63,7 @@ func TestAuditCenterEndpointSuperAdminOnlyAndExportAudited(t *testing.T) {
 }
 
 func TestAuditCSVFormulaInjectionIsNeutralized(t *testing.T) {
-	for _,value:=range []string{"=1+1","+SUM(A1:A2)","-2+3","@cmd","\t=1","\r=1"} {
+	for _,value:=range []string{"=1+1","+SUM(A1:A2)","-2+3","@cmd","\t=1","\r=1","  =1","\n=1"} {
 		got:=safeAuditCSVCell(value)
 		if !strings.HasPrefix(got,"'") { t.Fatalf("CSV formula cell was not neutralized: %q -> %q",value,got) }
 	}
