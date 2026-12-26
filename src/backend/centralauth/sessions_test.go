@@ -92,3 +92,35 @@ func TestRevokeAllUserSessionsIsSuperAdminOnlyAndAudited(t *testing.T) {
 	if err:=s.db.QueryRowContext(ctx,"SELECT COUNT(*) FROM central_audit WHERE action='user_sessions_revoked'").Scan(&events); err!=nil { t.Fatal(err) }
 	if events!=1 { t.Fatalf("expected one audited revoke-all event, got %d",events) }
 }
+
+func TestConcurrentSessionSecurityAndACLReadsAtFiftyClients(t *testing.T) {
+	s,accounts:=testStore(t)
+	ctx:=context.Background()
+	testBootstrap(t,s,accounts)
+	userID,err:=s.dbUserID(ctx,"repair1")
+	if err!=nil { t.Fatal(err) }
+	now:=time.Now().UTC()
+	for i:=0;i<50;i++ {
+		hash:=[]byte(fmt.Sprintf("synthetic-session-hash-%03d",i))
+		_,err:=s.db.ExecContext(ctx,"INSERT INTO central_sessions(token_hash,user_id,created_at,expires_at,revoked) VALUES(?,?,?,?,0)",hash,userID,now.Format(time.RFC3339Nano),now.Add(time.Hour).Format(time.RFC3339Nano))
+		if err!=nil { t.Fatal(err) }
+	}
+	errs:=make(chan error,50)
+	var wg sync.WaitGroup
+	for i:=0;i<50;i++ {
+		wg.Add(1)
+		go func(){
+			defer wg.Done()
+			sessions,total,err:=s.ListActiveSessions(ctx,"",100,0)
+			if err!=nil { errs<-err; return }
+			if total!=50 || len(sessions)!=50 { errs<-fmt.Errorf("session inventory returned total=%d len=%d",total,len(sessions)); return }
+			if _,err:=s.SecuritySummary(ctx); err!=nil { errs<-err; return }
+			decision,err:=s.EvaluateVaultAccess(ctx,userID,"Dell/Latitude/board.brd","read")
+			if err!=nil { errs<-err; return }
+			if decision.Allowed { errs<-fmt.Errorf("default-deny ACL unexpectedly allowed an unmatched path"); return }
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err:=range errs { t.Error(err) }
+}
