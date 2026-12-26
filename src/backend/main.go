@@ -345,7 +345,10 @@ func main() {
 	ready := func() bool { return true }
 	healthHandler := handlers.NewHealthHandler(ready)
 	mux.HandleFunc("GET /api/health", healthHandler.Serve)
-	if centralMode { mux.Handle("/api/central/", centralAuthHandler) }
+	if centralMode {
+		mux.HandleFunc("/api/admin/network/health", centralNetworkHealthHandler(centralAuthHandler, scanner, pdfIndex != nil))
+		mux.Handle("/api/central/", centralAuthHandler)
+	}
 
 	// Worklists: one JSON document per worklist under <dataDir>/worklists/
 	// (docs/specs/2026-11-10-worklist-storage-redesign.md). Shared by every
