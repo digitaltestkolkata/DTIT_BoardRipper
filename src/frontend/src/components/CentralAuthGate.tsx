@@ -218,7 +218,7 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
   if (mode === 'error') return <Panel title="Server connection unavailable" description="The Central LAN server could not be reached. Check the server address, network connection and TLS certificate, then retry." error={error} busy={false}>
     <button style={{ ...inputStyle, cursor: 'pointer' }} onClick={() => { setError(''); setMode('checking'); window.location.reload(); }}>Retry connection</button>
   </Panel>;
-  if (mode === 'setup') return <Panel title="First-time server setup" description="Create your Super Admin account to initialize the server. After signing in, use Administration to add as many regular users as needed and configure their roles, permissions and Vault access. Activate the DTIT product license on this Windows Client first. Read the one-time bootstrap token from the server's local central-bootstrap.token file. The password must contain 4 to 14 characters." error={error} busy={busy}>
+  if (mode === 'setup') return <Panel title="First-time server setup" description="Create your Super Admin account to initialize the server. After signing in, use Administration to add as many regular users as needed and configure their roles, permissions and Vault access. Activate the DTIT product license on this Windows Client first. Read the one-time bootstrap token from the server's local central-bootstrap.token file. The password must contain 12 to 256 characters." error={error} busy={busy}>
     <form onSubmit={submitSetup} style={{ display: 'grid', gap: 13 }}>
       <Field label="One-time server bootstrap token" value={bootstrapToken} onChange={setBootstrapToken} password />
       <div style={{ padding: 12, borderRadius: 10, background: '#2563eb18', display: 'grid', gap: 10 }}>
@@ -229,7 +229,7 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
       <div style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border, #334155)', fontSize: 12, lineHeight: 1.6, color: 'var(--text-secondary, #9ca3af)' }}>
         No fixed user limit. Create and manage regular accounts after setup from the Super Admin Administration panel.
       </div>
-      <button disabled={busy || adminName.trim().length < 3 || (adminPassword.length < 4 || adminPassword.length > 14) || !bootstrapToken.trim()} style={{ ...inputStyle, cursor: 'pointer', background: '#2563eb', border: 0, fontWeight: 700 }} type="submit">Create Super Admin account</button>
+      <button disabled={busy || adminName.trim().length < 3 || (adminPassword.length < 12 || adminPassword.length > 256) || !bootstrapToken.trim()} style={{ ...inputStyle, cursor: 'pointer', background: '#2563eb', border: 0, fontWeight: 700 }} type="submit">Create Super Admin account</button>
     </form>
   </Panel>;
   if (mode === 'login') return <Panel title="Sign in" description="Authenticate with your Central LAN account. Sessions expire automatically after 12 hours." error={error} busy={busy}>
@@ -248,7 +248,7 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
     {showPasswordChange && <Panel title="Change password" description="Enter your current password and choose a new password (12–256 characters). Letters, numbers and symbols are supported." error={error} busy={busy}>
       <form onSubmit={async e=>{e.preventDefault();if(newPassword.length<12||newPassword.length>256){setError('Password must contain 12 to 256 characters.');return;}if(newPassword!==confirmPassword){setError('New passwords do not match.');return;}setBusy(true);setError('');try{const response=await fetch('/api/central/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({current_password:currentPassword,new_password:newPassword})});if(!response.ok)throw new Error(await response.text()||'Password change failed.');setShowPasswordChange(false);setCurrentPassword('');setNewPassword('');setConfirmPassword('');expire();}catch(err){setError(err instanceof Error?err.message:'Password change failed.');}finally{setBusy(false);}}} style={{display:'grid',gap:12}}>
         <Field label="Current password" value={currentPassword} onChange={setCurrentPassword} password />
-        <Field label="New password (4–14 characters)" value={newPassword} onChange={setNewPassword} password />
+        <Field label="New password (12–256 characters)" value={newPassword} onChange={setNewPassword} password />
         <Field label="Confirm new password" value={confirmPassword} onChange={setConfirmPassword} password />
         <button disabled={busy||!currentPassword||newPassword.length<12||newPassword.length>256||!confirmPassword} type="submit" style={{...inputStyle,background:'#2563eb',border:0,fontWeight:700}}>Update password</button>
         <button type="button" onClick={()=>setShowPasswordChange(false)}>Cancel</button>
