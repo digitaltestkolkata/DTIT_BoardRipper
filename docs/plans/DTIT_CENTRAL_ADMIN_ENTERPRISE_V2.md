@@ -167,8 +167,12 @@ Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain 
 
 Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain pending. P5 is not declared complete until those gates pass.
 
-### P6 — Server Management (implementation pending)
+### P6 — Server Management (read-only implementation committed; verification pending)
 
-- Reuse existing authoritative Central health and entitlement signals where available.
-- Report unavailable service probes as unknown; do not infer License API TLS/health from Central API state.
-- Preserve existing hostnames, LAN-only networking and service protocol boundaries.
+- Added a Super Admin-only server summary using the existing Central health queries, setup state and locally stored product entitlement.
+- Displays Central API/database availability only when the authenticated summary request and its database queries succeed.
+- Displays entitlement plan, expiry and normalized feature list without exposing license IDs, device fingerprints, keys or tokens.
+- License API, TLS identity and network-binding probes are explicitly reported as unknown because no authoritative probe is exposed by this subsystem.
+- No service restart, host/network reconfiguration, certificate operation or License API protocol change is introduced.
+
+Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain pending. P6 is not declared complete until those gates pass.
