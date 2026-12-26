@@ -56,15 +56,16 @@ try{
  $required=@('dtit-licenses.db','signing-private.key','signing-public.der.b64','license-server.crt','license-server-tls.key')
  $paths=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
  [long]$total=0
- foreach($entry in $m.files){
-  $relative=[string]$entry.path
-  if([IO.Path]::IsPathRooted($relative) -or $relative.Contains('/') -or $relative.Contains('\') -or $relative.Contains(':') -or $relative -notmatch '^[A-Za-z0-9._-]+{throw 'Unsafe or duplicate License manifest path.'}
-  if([string]$entry.sha256 -notmatch '^[A-Fa-f0-9]{64}$' -or [long]$entry.length -lt 0){throw "Invalid manifest metadata: $relative"}
-  $file=Join-Path $payload $relative
-  if(!(Test-Path -LiteralPath $file -PathType Leaf)){throw "Backup file missing: $relative"}
-  if((Get-Item -LiteralPath $file).Length -ne [long]$entry.length -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry.sha256){throw "Backup integrity failed: $relative"}
-  $total += [long]$entry.length;if($total -gt 2GB){throw 'Expanded License backup exceeds 2 GB.'}
- }
+  foreach($entry in $m.files){
+   $relative=[string]$entry.path
+   if([string]::IsNullOrWhiteSpace($relative) -or [IO.Path]::IsPathRooted($relative) -or $relative.Contains('/') -or $relative.Contains('\') -or $relative.Contains(':') -or $relative -notmatch '^[A-Za-z0-9._-]+$'){throw 'Unsafe License manifest path.'}
+   if(-not $paths.Add($relative)){throw "Duplicate License manifest path: $relative"}
+   if([string]$entry.sha256 -notmatch '^[A-Fa-f0-9]{64}$' -or [long]$entry.length -lt 0){throw "Invalid manifest metadata: $relative"}
+   $file=Join-Path $payload $relative
+   if(!(Test-Path -LiteralPath $file -PathType Leaf)){throw "Backup file missing: $relative"}
+   if((Get-Item -LiteralPath $file).Length -ne [long]$entry.length -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry.sha256){throw "Backup integrity failed: $relative"}
+   $total += [long]$entry.length;if($total -gt 2GB){throw 'Expanded License backup exceeds 2 GB.'}
+  }
  foreach($name in $required){if(-not $paths.Contains($name)){throw "Required License file missing: $name"}}
  $actual=@(Get-ChildItem -LiteralPath $payload -File|Where-Object {$_.Name -ne 'backup-manifest.json'})
  if($actual.Count -ne $paths.Count){throw 'License archive contains unmanifested or missing files.'}
