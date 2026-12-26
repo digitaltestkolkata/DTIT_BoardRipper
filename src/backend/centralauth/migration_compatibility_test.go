@@ -36,7 +36,9 @@ func TestOpenPreservesPopulatedIdentitySessionsEntitlementAndACL(t *testing.T) {
 	if got.ID!=principal.ID || got.Username!="repair1" { t.Fatalf("user identity changed after reopen: %#v",got) }
 	rules,err:=reopened.ListACLRules(ctx)
 	if err!=nil { t.Fatal(err) }
-	if len(rules)!=1 || rules[0].ID!=ruleID { t.Fatalf("existing ACL rows were not preserved: %#v",rules) }
+	foundExplicitRule:=false
+	for _,rule:=range rules { if rule.ID==ruleID && rule.ResourcePath=="Dell/Latitude/board.brd" && rule.SubjectID=="user" { foundExplicitRule=true } }
+	if !foundExplicitRule { t.Fatalf("existing explicit ACL row was not preserved: %#v",rules) }
 	decision,err:=reopened.EvaluateVaultAccess(ctx,principal.ID,"Dell/Latitude/board.brd","read")
 	if err!=nil { t.Fatal(err) }
 	if !decision.Allowed { t.Fatalf("explicit existing ACL decision changed after reopen: %#v",decision) }
