@@ -1,7 +1,5 @@
 import { useState } from 'react';
 
-type Diagnostics = Awaited<ReturnType<NonNullable<Window['electronAPI']>['central'] extends infer C ? C extends { runDiagnostics: (...args: never[]) => Promise<infer R> } ? () => Promise<R> : never : never>>;
-
 function Result({ ok, text }: { ok: boolean; text: string }) {
   return <span style={{ color: ok ? '#86efac' : '#fca5a5', fontWeight: 700 }}>{ok ? 'PASS' : 'CHECK'} · {text}</span>;
 }
