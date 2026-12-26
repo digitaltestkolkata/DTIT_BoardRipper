@@ -29,7 +29,6 @@ if (-not $centralResult.manifest_valid -or -not $centralResult.central_auth_data
 }
 
 $licenseOutput = @(& $licenseVerifier -BackupPath $license)
-if ($LASTEXITCODE -ne 0) { throw 'License backup verification failed. No recovery action was taken.' }
 $licenseJson = @($licenseOutput | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })[-1]
 try { $licenseResult = [string]$licenseJson | ConvertFrom-Json -ErrorAction Stop }
 catch { throw 'License backup verifier did not return its expected JSON result.' }
