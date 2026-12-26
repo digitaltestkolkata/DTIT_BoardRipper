@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, shell, net, safeStorage } = require('electron');
 const path = require('path');
 const os = require('os');
+const { discoverCentralServers } = require('./central-discovery');
 const { registerWorklistIpc } = require('./worklist-files');
 const { createUpdater, DEFAULT_FEEDS } = require('./updater');
 const { createTrialTokenStore } = require('./trial-token');
@@ -543,6 +544,23 @@ async function openFileDialog() {
 ipcMain.handle('show-open-dialog', () => openFileDialog());
 
 ipcMain.handle('central:get-url', () => loadSettings().centralServerUrl || '');
+ipcMain.handle('central:discover', async () => {
+  const candidates = await discoverCentralServers();
+  const verified = [];
+  for (const candidate of candidates.slice(0, 8)) {
+    try {
+      const response = await net.fetch(new URL('/api/health', candidate.url).toString(), { method: 'GET' });
+      if (!response.ok) continue;
+      const body = await response.json().catch(() => null);
+      if (body?.status === 'ok') verified.push({ ...candidate, message: 'TLS certificate trusted; DTIT Central health check passed.' });
+    } catch (error) {
+      // A multicast announcement is only a hint. Certificate/hostname
+      // validation failure means the candidate must not be offered.
+      log('WARN', 'mDNS candidate rejected by HTTPS/TLS validation: ' + candidate.host + ' (' + (error?.message || error) + ')');
+    }
+  }
+  return verified;
+});
 ipcMain.handle('central:test-url', async (_event, rawUrl) => {
   if (typeof rawUrl !== 'string' || rawUrl.length > 2048) return { ok: false, message: 'Invalid server URL.' };
   let parsed;
