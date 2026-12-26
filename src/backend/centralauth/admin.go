@@ -293,6 +293,15 @@ func (h *Handler) serveAdmin(w http.ResponseWriter,r *http.Request) {
 	p,ok:=FromContext(r.Context())
 	if !ok || p.Role!=RoleSuperAdmin { http.Error(w,"forbidden",403); return }
 	switch {
+	case r.URL.Path=="/api/central/vault-acl/effective" && r.Method==http.MethodGet:
+		userID,err:=strconv.ParseInt(r.URL.Query().Get("user_id"),10,64)
+		if err!=nil || userID<=0 { http.Error(w,"invalid user ID",400); return }
+		resourcePath:=r.URL.Query().Get("path")
+		permission:=r.URL.Query().Get("permission")
+		decision,err:=h.Store.EvaluateVaultAccess(r.Context(),userID,resourcePath,permission)
+		if err!=nil { http.Error(w,"invalid access preview request",400); return }
+		h.Store.Audit(r.Context(),p,clientIP(r),"vault_acl_effective_preview",fmt.Sprintf("user:%d %s %s",userID,decision.ResourcePath,decision.Permission),200)
+		writeJSON(w,200,decision)
 	case r.URL.Path=="/api/central/vault-acl" && r.Method==http.MethodGet:
 		rules,err:=h.Store.ListACLRules(r.Context()); if err!=nil { http.Error(w,"ACL list failed",500); return }
 		writeJSON(w,200,map[string]any{"rules":rules})
