@@ -32,7 +32,41 @@ try{
  [long]$total=0
  foreach($entry in $m.files){
   $relative=[string]$entry.path
-  if([IO.Path]::IsPathRooted($relative) -or $relative.Contains('/') -or $relative.Contains('\') -or $relative -match '(^|/)\.\.(/|$)' -or -not $paths.Add($relative)){throw 'Unsafe or duplicate License backup manifest path.'}
+  if([IO.Path]::IsPathRooted($relative) -or $relative.Contains('/') -or $relative.Contains('\') -or $relative.Contains(':') -or $relative -notmatch '^[A-Za-z0-9._-]+{throw 'Unsafe or duplicate License backup manifest path.'}
+  if([string]$entry.sha256 -notmatch '^[A-Fa-f0-9]{64}$' -or [long]$entry.length -lt 0){throw "Invalid manifest metadata: $relative"}
+  $file=Join-Path $payload $relative
+  if(!(Test-Path -LiteralPath $file -PathType Leaf)){throw "Backup file missing: $relative"}
+  if((Get-Item -LiteralPath $file).Length -ne [long]$entry.length -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry.sha256){throw "Backup integrity failed: $relative"}
+  $total += [long]$entry.length
+  if($total -gt 2GB){throw 'Expanded License backup exceeds 2 GB.'}
+ }
+ foreach($name in $required){if(-not $paths.Contains($name)){throw "Required License Server file absent from manifest: $name"}}
+ $actual=@(Get-ChildItem -LiteralPath $payload -File | Where-Object {$_.Name -ne 'backup-manifest.json'})
+ if($actual.Count -ne $paths.Count){throw 'Backup contains unmanifested or missing files.'}
+ $verifier=Join-Path (Split-Path -Parent $PSScriptRoot) 'license-key-verify.exe'
+ if(!(Test-Path -LiteralPath $verifier)){throw 'License key verifier missing; cryptographic key-pair verification unavailable.'}
+ & $verifier -private (Join-Path $payload 'signing-private.key') -public (Join-Path $payload 'signing-public.der.b64')
+ if($LASTEXITCODE -ne 0){throw 'Backup signing key pair verification failed.'}
+ [pscustomobject]@{
+  integrity_verified=$true
+  format=$m.format
+  version=$m.version
+  created_utc=$m.created_utc
+  file_count=$paths.Count
+  expanded_bytes=$total
+  license_database_present=$paths.Contains('dtit-licenses.db')
+  signing_identity_verified=$true
+  tls_certificate_present=$paths.Contains('license-server.crt')
+  tls_private_key_present=$paths.Contains('license-server-tls.key')
+  archive_sha256=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+ }|ConvertTo-Json -Compress -Depth 4
+}finally{
+ if($aes){$aes.Dispose()};if($hmac){$hmac.Dispose()}
+ if($derived){[Array]::Clear($derived,0,$derived.Length)};if($plain){[Array]::Clear($plain,0,$plain.Length)}
+ $password=$null
+ if(Test-Path $work){Remove-Item $work -Recurse -Force}
+}
+ -or -not $paths.Add($relative)){throw 'Unsafe or duplicate License backup manifest path.'}
   if([string]$entry.sha256 -notmatch '^[A-Fa-f0-9]{64}$' -or [long]$entry.length -lt 0){throw "Invalid manifest metadata: $relative"}
   $file=Join-Path $payload $relative
   if(!(Test-Path -LiteralPath $file -PathType Leaf)){throw "Backup file missing: $relative"}
