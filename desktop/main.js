@@ -1,6 +1,9 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, shell, net, safeStorage, powerMonitor } = require('electron');
 const path = require('path');
 const os = require('os');
+const dns = require('node:dns').promises;
+const tcpNet = require('node:net');
+const tls = require('node:tls');
 const { discoverCentralServers } = require('./central-discovery');
 const { registerWorklistIpc } = require('./worklist-files');
 const { createUpdater, DEFAULT_FEEDS } = require('./updater');
@@ -667,6 +670,92 @@ async function openFileDialog() {
 ipcMain.handle('show-open-dialog', () => openFileDialog());
 
 ipcMain.handle('central:get-url', () => loadSettings().centralServerUrl || '');
+function probeTcp(host, port, timeoutMs = 3500) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const socket = tcpNet.connect({ host, port });
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      socket.destroy();
+      resolve({ port, durationMs: Date.now() - started, ...result });
+    };
+    socket.setTimeout(timeoutMs, () => finish({ ok: false, message: 'Connection timed out.' }));
+    socket.once('connect', () => finish({ ok: true, message: 'TCP connection accepted.' }));
+    socket.once('error', (error) => finish({ ok: false, message: String(error.code || error.message || 'Connection failed.').slice(0, 160) }));
+  });
+}
+
+function probeTls(host, port, timeoutMs = 4500) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    let done = false;
+    const socket = tls.connect({ host, port, servername: host, rejectUnauthorized: true });
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      const cert = socket.getPeerCertificate?.();
+      socket.destroy();
+      resolve({
+        port, durationMs: Date.now() - started, ...result,
+        certificate: cert && Object.keys(cert).length ? {
+          subject: cert.subject?.CN || null,
+          issuer: cert.issuer?.CN || null,
+          validFrom: cert.valid_from || null,
+          validTo: cert.valid_to || null,
+          subjectAltName: cert.subjectaltname || null,
+          fingerprint256: cert.fingerprint256 || null,
+        } : null,
+      });
+    };
+    socket.setTimeout(timeoutMs, () => finish({ ok: false, authorized: false, message: 'TLS handshake timed out.' }));
+    socket.once('secureConnect', () => finish({
+      ok: socket.authorized,
+      authorized: socket.authorized,
+      message: socket.authorized ? 'TLS certificate trusted and hostname validation passed.' : String(socket.authorizationError || 'TLS certificate rejected.').slice(0, 200),
+    }));
+    socket.once('error', (error) => finish({ ok: false, authorized: false, message: String(error.code || error.message || 'TLS handshake failed.').slice(0, 200) }));
+  });
+}
+
+ipcMain.handle('central:diagnostics', async () => {
+  const serverUrl = loadSettings().centralServerUrl || '';
+  let hostname = '';
+  try {
+    const parsed = new URL(serverUrl);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('Configured URL is not a valid HTTPS endpoint.');
+    hostname = parsed.hostname;
+  } catch (error) {
+    return { generatedAt: new Date().toISOString(), configured: Boolean(serverUrl), hostname: '', error: String(error?.message || error), adapters: [], dns: [], tcp: [], tls: [], mdns: [] };
+  }
+  const adapters = Object.entries(os.networkInterfaces()).flatMap(([name, items]) =>
+    (items || []).filter(item => !item.internal).map(item => ({
+      name, family: item.family, address: item.address, netmask: item.netmask || null,
+      mac: item.mac || null, internal: Boolean(item.internal),
+    }))
+  );
+  let dnsResults = [];
+  try {
+    dnsResults = (await dns.lookup(hostname, { all: true, verbatim: true })).map(item => ({ address: item.address, family: item.family }));
+  } catch (error) {
+    dnsResults = [{ error: String(error.code || error.message || 'DNS lookup failed.').slice(0, 160) }];
+  }
+  const tcp = await Promise.all([8787, 8788].map(port => probeTcp(hostname, port)));
+  const tlsResults = await Promise.all([8787, 8788].map(port => probeTls(hostname, port)));
+  let mdns = [];
+  try {
+    mdns = (await discoverCentralServers(1800)).slice(0, 8).map(item => ({ host: item.host, url: item.url }));
+  } catch (error) {
+    mdns = [{ error: String(error?.message || error).slice(0, 160) }];
+  }
+  return {
+    generatedAt: new Date().toISOString(), configured: true, hostname,
+    adapters, dns: dnsResults, tcp, tls: tlsResults, mdns,
+    notes: ['Only the configured server hostname and fixed DTIT ports 8787/8788 were tested.', 'TLS verification remained enabled; no certificate errors were bypassed.', 'No credentials, tokens, database paths or private keys are included.'],
+  };
+});
+
 ipcMain.handle('central:get-connection-status', () => {
   const serverUrl = loadSettings().centralServerUrl || '';
   let hostname = '';
