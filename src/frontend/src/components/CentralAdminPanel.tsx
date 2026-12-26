@@ -32,6 +32,11 @@ export function CentralAdminPanel({ role }: { role: string }) {
   const [auditUsername,setAuditUsername]=useState("");
   const [auditAction,setAuditAction]=useState("");
   const [auditResult,setAuditResult]=useState("");
+  const [auditSince,setAuditSince]=useState('');
+  const [auditUntil,setAuditUntil]=useState('');
+  const [auditTotal,setAuditTotal]=useState(0);
+  const [auditOffset,setAuditOffset]=useState(0);
+  const auditLimit=50;
   const [aclRules,setAclRules]=useState<ACLRule[]>([]);
   const [aclSubjectType,setAclSubjectType]=useState("role");
   const [aclSubjectID,setAclSubjectID]=useState("user");
@@ -72,28 +77,50 @@ export function CentralAdminPanel({ role }: { role: string }) {
       ]);
       if (!ur.ok || !ar.ok || !rr.ok || !cr.ok) throw new Error('Unable to load Central LAN administration data.');
       const u=await ur.json() as {users:AdminUser[]};
-      const a=await ar.json() as {events:AuditEvent[]};
+      const a=await ar.json() as {events:AuditEvent[];total?:number};
       const r=await rr.json() as {roles:AdminRole[];available_permissions:PermissionCatalog};
       const acl=await cr.json() as {rules:ACLRule[]};
-      setUsers(u.users); setEvents(a.events); setRoles(r.roles); setPermissionCatalog(r.available_permissions); setAclRules(acl.rules);
+      setUsers(u.users); setEvents(a.events); setAuditTotal(a.total ?? a.events.length); setAuditOffset(0); setRoles(r.roles); setPermissionCatalog(r.available_permissions); setAclRules(acl.rules);
     } catch(e) { setError(e instanceof Error ? e.message : 'Administration request failed.'); }
     finally { setBusy(false); }
   }
 
   useEffect(()=>{ if(open) void load(); },[open]);
 
-  async function filterAudit() {
+  async function filterAudit(nextOffset=auditOffset) {
     setBusy(true); setError('');
     try {
-      const params=new URLSearchParams({limit:'200'});
+      const params=new URLSearchParams({limit:String(auditLimit),offset:String(nextOffset)});
       if(auditUsername.trim()) params.set('username',auditUsername.trim());
       if(auditAction.trim()) params.set('action',auditAction.trim());
       if(auditResult) params.set('result',auditResult);
+      if(auditSince) params.set('since',auditSince);
+      if(auditUntil) params.set('until',auditUntil);
       const response=await fetch('/api/central/audit?'+params.toString(),{cache:'no-store'});
-      if(!response.ok) throw new Error('Unable to filter audit activity.');
-      const data=await response.json() as {events:AuditEvent[]};
-      setEvents(data.events);
+      if(!response.ok) throw new Error(await response.text() || 'Unable to filter audit activity.');
+      const data=await response.json() as {events:AuditEvent[];total:number;offset:number};
+      setEvents(data.events); setAuditTotal(data.total); setAuditOffset(data.offset);
     } catch(e) { setError(e instanceof Error ? e.message : 'Audit filter failed.'); }
+    finally { setBusy(false); }
+  }
+
+  async function exportAudit() {
+    setBusy(true); setError('');
+    try {
+      const params=new URLSearchParams({format:'csv'});
+      if(auditUsername.trim()) params.set('username',auditUsername.trim());
+      if(auditAction.trim()) params.set('action',auditAction.trim());
+      if(auditResult) params.set('result',auditResult);
+      if(auditSince) params.set('since',auditSince);
+      if(auditUntil) params.set('until',auditUntil);
+      const response=await fetch('/api/central/audit?'+params.toString(),{cache:'no-store'});
+      if(!response.ok) throw new Error(await response.text() || 'Audit export failed.');
+      const blob=await response.blob();
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=url; link.download='dtit-audit-export.csv'; link.click();
+      URL.revokeObjectURL(url);
+    } catch(e) { setError(e instanceof Error ? e.message : 'Audit export failed.'); }
     finally { setBusy(false); }
   }
 
@@ -371,10 +398,14 @@ export function CentralAdminPanel({ role }: { role: string }) {
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
             <input value={auditUsername} onChange={e=>setAuditUsername(e.target.value)} placeholder="Filter username" style={{flex:'1 1 130px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
             <input value={auditAction} onChange={e=>setAuditAction(e.target.value)} placeholder="Filter action" style={{flex:'1 1 150px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
+            <input type="date" aria-label="Audit from date" value={auditSince} onChange={e=>setAuditSince(e.target.value)} />
+            <input type="date" aria-label="Audit through date" value={auditUntil} onChange={e=>setAuditUntil(e.target.value)} />
             <select value={auditResult} onChange={e=>setAuditResult(e.target.value)} style={{padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}}><option value="">All results</option><option value="200">200 Success</option><option value="201">201 Created</option><option value="400">400 Bad request</option><option value="403">403 Denied</option><option value="404">404 Not found</option><option value="500">500 Server error</option></select>
-            <button disabled={busy} onClick={()=>void filterAudit()}>Filter activity</button>
-            <button disabled={busy} onClick={()=>{setAuditUsername('');setAuditAction('');setAuditResult('');void (async()=>{const response=await fetch('/api/central/audit?limit=200',{cache:'no-store'});if(response.ok){const data=await response.json() as {events:AuditEvent[]};setEvents(data.events);}})();}}>Clear</button>
+            <button disabled={busy} onClick={()=>void filterAudit(0)}>Apply filters</button>
+            <button disabled={busy} onClick={()=>void exportAudit()}>Export filtered CSV</button>
+            <button disabled={busy} onClick={()=>{setAuditUsername('');setAuditAction('');setAuditResult('');setAuditSince('');setAuditUntil('');setAuditOffset(0);setBusy(true);void fetch('/api/central/audit?limit=50&offset=0',{cache:'no-store'}).then(async response=>{if(!response.ok)throw new Error(await response.text());const data=await response.json() as {events:AuditEvent[];total:number};setEvents(data.events);setAuditTotal(data.total);}).catch(e=>setError(e instanceof Error?e.message:'Audit reload failed.')).finally(()=>setBusy(false));}}>Clear</button>
           </div>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'wrap',fontSize:11,color:'#9ca3af'}}><span>Showing {auditTotal===0?0:auditOffset+1}–{Math.min(auditOffset+events.length,auditTotal)} of {auditTotal}</span><div style={{display:'flex',gap:6}}><button disabled={busy || auditOffset===0} onClick={()=>void filterAudit(Math.max(0,auditOffset-auditLimit))}>Previous</button><button disabled={busy || auditOffset+events.length>=auditTotal} onClick={()=>void filterAudit(auditOffset+auditLimit)}>Next</button></div></div>
           <div style={{overflow:'auto',maxHeight:330,border:'1px solid var(--border, #334155)',borderRadius:8}}>
             <table style={table}><thead><tr>{['UTC time','Account','Action','Resource','Client IP','Result'].map(x=><th key={x} style={{...cell,position:'sticky',top:0,background:'var(--panel, #111827)'}}>{x}</th>)}</tr></thead>
               <tbody>{events.map(e=><tr key={e.id}>
