@@ -37,7 +37,7 @@ func (s *Store) SecuritySummary(ctx context.Context) (map[string]any,error) {
 		"metrics":map[string]any{
 			"login_failures":loginFailures,
 			"access_denials":accessDenials,
-			"privileged_changes":privilegedChanges,
+			"privileged_actions":privilegedChanges,
 		},
 		"policies":map[string]any{
 			"password_min_length":12,
