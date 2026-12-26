@@ -260,7 +260,6 @@ async function probeCentralServer() {
     log('INFO', 'Central LAN health check: online');
     scheduleCentralReconnect(30000);
   } catch (error) {
-    centralReconnectNeedsLoad = true;
     log('WARN', 'Central LAN unavailable; retrying in ' + centralReconnectDelayMs + 'ms: ' + (error?.message || error));
     const next = centralReconnectDelayMs;
     centralReconnectDelayMs = Math.min(30000, centralReconnectDelayMs * 2);
