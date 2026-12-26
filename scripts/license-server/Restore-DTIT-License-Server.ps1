@@ -38,16 +38,9 @@ try{
  $dec=$aes.CreateDecryptor();$plain=$dec.TransformFinalBlock($cipher,0,$cipher.Length);$dec.Dispose()
  New-Item -ItemType Directory -Force -Path $work|Out-Null
  $zipPath=Join-Path $work 'license.zip';[IO.File]::WriteAllBytes($zipPath,$plain)
- Add-Type -AssemblyName System.IO.Compression.FileSystem
- $zip=[IO.Compression.ZipFile]::OpenRead($zipPath)
- try{
-  if($zip.Entries.Count -gt 100){throw 'License archive contains too many ZIP entries.'}
-  $names=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-  foreach($entry in $zip.Entries){
-   $name=([string]$entry.FullName).Replace('\','/')
-   if([string]::IsNullOrWhiteSpace($name) -or $name.StartsWith('/') -or $name.Contains(':') -or $name -match '(^|/)\.\.(/|$)' -or -not $name.StartsWith('License/',[StringComparison]::OrdinalIgnoreCase) -or -not $names.Add($name)){throw 'License archive contains unsafe or duplicate ZIP paths.'}
-  }
- }finally{$zip.Dispose()}
+ $zipValidator=Join-Path $scriptRoot 'Assert-DTIT-License-Backup-Zip.ps1'
+ if(!(Test-Path -LiteralPath $zipValidator -PathType Leaf)){throw 'License ZIP validator is missing.'}
+ & $zipValidator -ZipPath $zipPath | Out-Null
  $extract=Join-Path $work 'Extracted';Expand-Archive -LiteralPath $zipPath -DestinationPath $extract
  $payload=Join-Path $extract 'License';$manifestPath=Join-Path $payload 'backup-manifest.json'
  if(!(Test-Path -LiteralPath $manifestPath)){throw 'License backup manifest missing.'}
