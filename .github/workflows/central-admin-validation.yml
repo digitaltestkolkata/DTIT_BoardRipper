@@ -60,6 +60,7 @@ jobs:
             "scripts/central-server/Backup-DTIT-Central.ps1",
             "scripts/central-server/Restore-DTIT-Central.ps1",
             "scripts/central-server/Test-DTIT-Central-Backup.ps1",
+            "scripts/central-server/Reset-DTIT-Super-Admin-Password.ps1",
             "scripts/license-server/Backup-DTIT-Signing-Key.ps1",
             "scripts/license-server/Restore-DTIT-Signing-Key.ps1",
             "scripts/license-server/Backup-DTIT-License-Server.ps1",
