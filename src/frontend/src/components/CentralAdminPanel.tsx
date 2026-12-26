@@ -27,7 +27,7 @@ const cell: CSSProperties = { padding: '8px 9px', borderBottom: '1px solid var(-
 export function CentralAdminPanel({ role }: { role: string }) {
   const [open,setOpen]=useState(false);
   const [activeSection,setActiveSection]=useState('accounts');
-  const adminSections=[{id:'accounts',label:'Users'},{id:'roles',label:'Roles & permissions'},{id:'acl',label:'Vault access'},{id:'folders',label:'Folders'},{id:'sessions',label:'Active sessions'},{id:'security',label:'Security center'},{id:'server',label:'Server management'},{id:'audit',label:'Audit center'}];
+  const adminSections=[{id:'accounts',label:'Users'},{id:'roles',label:'Roles & permissions'},{id:'acl',label:'Vault access'},{id:'folders',label:'Folders'},{id:'sessions',label:'Active sessions'},{id:'security',label:'Security center'},{id:'server',label:'Server management'},{id:'backup',label:'Backup & recovery'},{id:'audit',label:'Audit center'}];
   const [users,setUsers]=useState<AdminUser[]>([]);
   const [userSearch,setUserSearch]=useState('');
   const [userRoleFilter,setUserRoleFilter]=useState('all');
@@ -516,6 +516,27 @@ export function CentralAdminPanel({ role }: { role: string }) {
             </>}
             <div><strong>Entitlement expiry:</strong> {serverSummary.license_entitlement.expires_at ? new Date(serverSummary.license_entitlement.expires_at*1000).toLocaleString() : 'Unknown'} <span>· Features: {serverSummary.license_entitlement.features.join(', ') || 'Unavailable'}</span></div>
           </>}
+        </section>
+        <section id="dtit-admin-backup" className="dtit-admin-section" style={{display:'grid',gap:10}}>
+          <h3 style={{margin:0,fontSize:14}}>Backup & recovery · administrator-operated</h3>
+          <div style={{padding:12,border:'1px solid var(--border, #334155)',borderRadius:8,display:'grid',gap:6}}>
+            <strong>Central data backup</strong>
+            <div>Data root: <code>C:\ProgramData\DTIT\Central</code></div>
+            <div>Existing utility: <code>Backup-DTIT-Central.ps1</code></div>
+            <div>Backup process stops the Central Server before copying the Central data root, creates a SHA-256 manifest, round-trip verifies the archive and applies a restrictive Windows file ACL.</div>
+            <div>Archive protection is based on Windows file permissions; the archive is not encrypted. Keep it on a separate protected disk and do not share it publicly.</div>
+          </div>
+          <div style={{padding:12,border:'1px solid var(--border, #334155)',borderRadius:8,display:'grid',gap:6}}>
+            <strong>Restore validation</strong>
+            <div>Before confirmation, <code>Test-DTIT-Central-Backup.ps1</code> checks ZIP paths, manifest format, file counts, sizes and SHA-256 hashes and displays a restore preview.</div>
+            <div>The restore utility retains the previous Central data directory and attempts rollback if the restored server fails its health check.</div>
+          </div>
+          <div role="note" style={{padding:12,border:'1px solid #b45309',borderRadius:8,display:'grid',gap:6}}>
+            <strong>Important scope limitation</strong>
+            <div>License Server identity/data is stored separately under <code>C:\ProgramData\DTIT\License</code> and is NOT included in the Central-only backup archive. Do not treat this archive as a complete cross-service disaster-recovery backup.</div>
+            <div>Central TLS certificate/private key and bootstrap token may be included in the Central archive. Restrict access accordingly. Never send the archive or private key through an untrusted channel.</div>
+          </div>
+          <small style={{color:'var(--text-secondary, #9ca3af)'}}>Backup and restore are not launched from this browser panel. Use the existing DTIT Central Server Start Menu utilities on the Server PC with administrator authorization. No automatic restore or live-data overwrite is performed here.</small>
         </section>
         <section id="dtit-admin-audit" className="dtit-admin-section" style={{display:'grid',gap:8}}>
           <h3 style={{margin:0,fontSize:14}}>Recent activity ({events.length})</h3>
