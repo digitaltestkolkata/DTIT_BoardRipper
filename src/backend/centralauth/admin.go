@@ -59,8 +59,9 @@ func (s *Store) ensureRolePermissionSchema() error {
 	for _,key:=range []string{"session.view","session.logout","vault.read","databank.view","boardview.view","pdfindex.view"} {
 		if _,err:=s.db.ExecContext(ctx,"INSERT OR IGNORE INTO central_role_permissions(role_id,permission_key) VALUES(?,?)",userRoleID,key); err!=nil { return err }
 	}
-	// Preserve existing regular-user read access after ACL enforcement is enabled.
-	// New custom roles receive no implicit Vault access; admins grant their own rules.
+	// Preserve the established default regular-user read/download access
+	// for fresh databases. These are the two legacy default ACL rules; custom
+	// roles receive no implicit grants, and existing ACL rows are never rewritten.
 	if _,err:=s.db.ExecContext(ctx,`INSERT OR IGNORE INTO central_vault_acl(subject_type,subject_id,resource_path,permission,effect,inherit) VALUES('role','user','*','read','allow',1)`); err!=nil { return err }
 	if _,err:=s.db.ExecContext(ctx,`INSERT OR IGNORE INTO central_vault_acl(subject_type,subject_id,resource_path,permission,effect,inherit) VALUES('role','user','*','download','allow',1)`); err!=nil { return err }
 	rows,err:=s.db.QueryContext(ctx,"SELECT id,role FROM central_users"); if err!=nil { return err }
@@ -292,7 +293,23 @@ func (s *Store) AuditSystem(ctx context.Context,username,ip,action,resource stri
 func (h *Handler) serveAdmin(w http.ResponseWriter,r *http.Request) {
 	p,ok:=FromContext(r.Context())
 	if !ok || p.Role!=RoleSuperAdmin { http.Error(w,"forbidden",403); return }
+	if r.URL.Path=="/api/central/audit" { h.serveAuditCenter(w,r,p); return }
+	if r.URL.Path=="/api/central/security" { h.serveSecurityCenter(w,r); return }
+	if r.URL.Path=="/api/central/server/summary" { h.serveServerManagement(w,r); return }
+	if r.URL.Path=="/api/central/sessions" || strings.HasPrefix(r.URL.Path,"/api/central/sessions/") || strings.HasSuffix(r.URL.Path,"/sessions/revoke-all") {
+		h.serveActiveSessions(w,r,p)
+		return
+	}
 	switch {
+	case r.URL.Path=="/api/central/vault-acl/effective" && r.Method==http.MethodGet:
+		userID,err:=strconv.ParseInt(r.URL.Query().Get("user_id"),10,64)
+		if err!=nil || userID<=0 { http.Error(w,"invalid user ID",400); return }
+		resourcePath:=r.URL.Query().Get("path")
+		permission:=r.URL.Query().Get("permission")
+		decision,err:=h.Store.EvaluateVaultAccess(r.Context(),userID,resourcePath,permission)
+		if err!=nil { http.Error(w,"invalid access preview request",400); return }
+		h.Store.Audit(r.Context(),p,clientIP(r),"vault_acl_effective_preview",fmt.Sprintf("user:%d %s %s",userID,decision.ResourcePath,decision.Permission),200)
+		writeJSON(w,200,decision)
 	case r.URL.Path=="/api/central/vault-acl" && r.Method==http.MethodGet:
 		rules,err:=h.Store.ListACLRules(r.Context()); if err!=nil { http.Error(w,"ACL list failed",500); return }
 		writeJSON(w,200,map[string]any{"rules":rules})

@@ -15,10 +15,13 @@ $stopped = $false
 $serverRunning = $true
 $oldMoved = $false
 $newMoved = $false
+$restoreFailed = $false
 $oldRoot = "$DataRoot.pre-restore.$([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ'))"
 $failedRoot = "$DataRoot.failed-restore.$([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ'))"
 function Test-CentralHealth {
-    $health = & curl.exe -k -sS --max-time 5 'https://127.0.0.1:8787/api/health' 2>$null
+    $certPath = Join-Path $DataRoot 'central-server.crt'
+    if (-not (Test-Path -LiteralPath $certPath -PathType Leaf)) { return $false }
+    $health = & curl.exe --cacert $certPath --silent --show-error --max-time 5 'https://localhost:8787/api/health' 2>$null
     return ($LASTEXITCODE -eq 0 -and $health -match '"status"\s*:\s*"ok"')
 }
 try {
@@ -64,8 +67,16 @@ try {
         $totalBytes += $length
         if ($totalBytes -gt 100GB) { throw 'Expanded backup exceeds the 100 GB safety limit.' }
     }
-    $actualFiles = @(Get-ChildItem -LiteralPath $payload -File -Recurse | Where-Object { $_.FullName -ne $manifestPath })
-    if ($actualFiles.Count -ne $expectedPaths.Count) { throw 'Backup contains missing or unmanifested files.' }
+    $actualPaths = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($actualFile in (Get-ChildItem -LiteralPath $payload -File -Recurse)) {
+        $actualRelative = $actualFile.FullName.Substring($payload.Length).TrimStart('\','/').Replace('\','/')
+        if ($actualRelative -eq 'backup-manifest.json') { continue }
+        if (-not $actualPaths.Add($actualRelative)) { throw "Backup contains duplicate extracted file path: $actualRelative" }
+    }
+    if ($actualPaths.Count -ne $expectedPaths.Count) { throw 'Backup contains missing or unmanifested files.' }
+    foreach ($expectedPath in $expectedPaths) {
+        if (-not $actualPaths.Contains($expectedPath)) { throw "Backup manifest file was not present in archive: $expectedPath" }
+    }
     & $StopScript
     $stopConfirmed = $false
     for ($i=0; $i -lt 15; $i++) {
@@ -83,6 +94,7 @@ try {
         if (-not (Test-CentralHealth)) { throw 'Central Server did not pass the post-restore HTTPS health check.' }
         $serverRunning = $true
     } catch {
+        $restoreFailed = $true
         $restoreFailure = $_.Exception.Message
         try { & $StopScript } catch { }
         $serverRunning = $false
@@ -108,7 +120,7 @@ try {
     Write-Host "Restore succeeded. Previous data retained at: $oldRoot" -ForegroundColor Green
 } finally {
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
-    if ($stopped -and -not $serverRunning -and (Test-Path -LiteralPath $DataRoot)) {
+    if ($stopped -and -not $serverRunning -and -not $restoreFailed -and (Test-Path -LiteralPath $DataRoot)) {
         try { & $StartScript; if (Test-CentralHealth) { $serverRunning = $true } } catch { Write-Warning ('Central Server restart after restore cleanup failed: ' + $_.Exception.Message) }
     }
 }

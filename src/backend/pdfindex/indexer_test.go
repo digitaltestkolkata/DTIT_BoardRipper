@@ -69,15 +69,19 @@ type fakeExtractor struct{}
 func (fakeExtractor) ExtractFile(b []byte) ([]string, error) { return []string{string(b)}, nil }
 
 func waitFor(t *testing.T, cond func() bool) {
+	waitForTimeout(t, 5*time.Second, cond)
+}
+
+func waitForTimeout(t *testing.T, timeout time.Duration, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
 		if cond() {
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	t.Fatal("condition not met within timeout")
+	t.Fatalf("condition not met within timeout (%s)", timeout)
 }
 
 func TestIndexerRunIndexesAll(t *testing.T) {
@@ -204,7 +208,10 @@ func TestRunFolderConflict(t *testing.T) {
 	if err := ix.RunFolder("sub"); err != ErrAlreadyRunning {
 		t.Errorf("RunFolder while running = %v, want ErrAlreadyRunning", err)
 	}
-	waitFor(t, func() bool { return !ix.Progress().Running })
+	// A 50-row SQLite sweep can exceed the generic five-second unit-test
+	// deadline on slower Windows CI runners; keep the concurrency assertion,
+	// but allow the worker to finish before test cleanup closes the DB.
+	waitForTimeout(t, 30*time.Second, func() bool { return !ix.Progress().Running })
 }
 
 // slowSource gates ListPDFsUnder on a channel and counts its invocations, so a

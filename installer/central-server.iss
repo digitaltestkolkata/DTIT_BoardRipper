@@ -31,6 +31,7 @@ Name: "{commonappdata}\DTIT\License\Logs"
 
 [Files]
 Source: "..\desktop\bin\win32\server.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\desktop\bin\win32\central-recovery.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\win32\license-server.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\win32\license-keygen.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\desktop\bin\win32\license-issue.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -61,6 +62,7 @@ Name: "{group}\Export Central Server Certificate"; Filename: "powershell.exe"; P
 Name: "{group}\DTIT Central Server Manager"; Filename: "powershell.exe"; Parameters: "-NoProfile -STA -ExecutionPolicy Bypass -File ""{app}\scripts\Start-DTIT-Central-Manager-GUI.ps1"""; WorkingDir: "{app}"
 Name: "{group}\Open Central Server Manager"; Filename: "powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\scripts\Open-DTIT-Central-Manager.ps1"""; WorkingDir: "{app}"
 Name: "{group}\Backup Central Server"; Filename: "powershell.exe"; Parameters: "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\scripts\Backup-DTIT-Central-UI.ps1"""; WorkingDir: "{app}"
+Name: "{group}\Recover Super Admin Password"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Reset-DTIT-Super-Admin-Password.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\server.exe"
 Name: "{group}\Restore Central Server"; Filename: "powershell.exe"; Parameters: "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\scripts\Restore-DTIT-Central-UI.ps1"""; WorkingDir: "{app}"
 Name: "{group}\Stop DTIT License Server"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\license\Stop-DTIT-License-Server.ps1"""; WorkingDir: "{app}"
 Name: "{group}\Central Server Data Folder"; Filename: "{commonappdata}\DTIT\Central"

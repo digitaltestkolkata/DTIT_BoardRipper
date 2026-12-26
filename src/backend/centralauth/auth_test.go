@@ -409,3 +409,116 @@ func TestAuthenticatedPasswordChangeRevokesSessions(t *testing.T) {
  if _,_,err:=s.Login(ctx,"repair1","New-Repair-Password-2026!"); err!=nil { t.Fatal("new password failed:",err) }
  if _,_,err:=s.Login(ctx,"repair1",accounts[1].Password); err==nil { t.Fatal("old password still accepted") }
 }
+
+
+func TestVaultACLEffectiveDecisionExplanation(t *testing.T) {
+	s, accounts := testStore(t)
+	ctx := context.Background()
+	testBootstrap(t, s, accounts)
+	userID, err := s.dbUserID(ctx, "repair1")
+	if err != nil { t.Fatal(err) }
+
+	roleID, err := s.CreateRole(ctx, "acl_explain", "ACL explanation test role")
+	if err != nil { t.Fatal(err) }
+	if err := s.AssignUserRole(ctx, userID, roleID); err != nil { t.Fatal(err) }
+	if _, err := s.SetACLRule(ctx, ACLRule{SubjectType:"role", SubjectID:"acl_explain", ResourcePath:"Apple", Permission:"read", Effect:"allow", Inherit:true}); err != nil { t.Fatal(err) }
+
+	decision, err := s.EvaluateVaultAccess(ctx, userID, "Apple/MacBook/board.brd", "read")
+	if err != nil { t.Fatal(err) }
+	if !decision.Allowed || decision.Reason != "matching_allow" || len(decision.MatchedRules) != 1 {
+		t.Fatalf("unexpected inherited allow explanation: %#v", decision)
+	}
+	if decision.MatchedRules[0].SubjectID != "acl_explain" || decision.MatchedRules[0].Effect != "allow" {
+		t.Fatalf("unexpected matched rule details: %#v", decision.MatchedRules[0])
+	}
+
+	if _, err := s.SetACLRule(ctx, ACLRule{SubjectType:"user", SubjectID:fmt.Sprint(userID), ResourcePath:"Apple/MacBook", Permission:"read", Effect:"deny", Inherit:true}); err != nil { t.Fatal(err) }
+	decision, err = s.EvaluateVaultAccess(ctx, userID, "Apple/MacBook/board.brd", "read")
+	if err != nil { t.Fatal(err) }
+	if decision.Allowed || decision.Reason != "explicit_deny" || len(decision.MatchedRules) != 2 {
+		t.Fatalf("explicit deny explanation incorrect: %#v", decision)
+	}
+	allowed, err := s.CheckVaultAccess(ctx, userID, "Apple/MacBook/board.brd", "read")
+	if err != nil || allowed { t.Fatalf("authorization wrapper diverged from explanation: allowed=%v err=%v", allowed, err) }
+}
+
+func TestVaultACLEffectiveDecisionDefaultsToDenyAndValidates(t *testing.T) {
+	s, accounts := testStore(t)
+	ctx := context.Background()
+	testBootstrap(t, s, accounts)
+	userID, err := s.dbUserID(ctx, "repair2")
+	if err != nil { t.Fatal(err) }
+
+	decision, err := s.EvaluateVaultAccess(ctx, userID, "Dell/Latitude/board.brd", "delete")
+	if err != nil { t.Fatal(err) }
+	if decision.Allowed || decision.Reason != "no_matching_allow" || len(decision.MatchedRules) != 0 {
+		t.Fatalf("unmatched path must explain default deny: %#v", decision)
+	}
+	if _, err := s.EvaluateVaultAccess(ctx, userID, "../outside", "read"); err == nil {
+		t.Fatal("path traversal accepted by ACL explanation")
+	}
+	if _, err := s.EvaluateVaultAccess(ctx, userID, "Apple/board.brd", "execute"); err == nil {
+		t.Fatal("unknown permission accepted by ACL explanation")
+	}
+	if _, err := s.EvaluateVaultAccess(ctx, 0, "Apple/board.brd", "read"); err == nil {
+		t.Fatal("invalid user ID accepted by ACL explanation")
+	}
+}
+
+
+func TestVaultACLEffectivePreviewEndpointRequiresSuperAdmin(t *testing.T) {
+	s, accounts := testStore(t)
+	ctx := context.Background()
+	testBootstrap(t, s, accounts)
+	adminToken, _, err := s.Login(ctx, "rootadmin", accounts[0].Password)
+	if err != nil { t.Fatal(err) }
+	userToken, _, err := s.Login(ctx, "repair1", accounts[1].Password)
+	if err != nil { t.Fatal(err) }
+	userID, err := s.dbUserID(ctx, "repair1")
+	if err != nil { t.Fatal(err) }
+	if _, err := s.SetACLRule(ctx, ACLRule{SubjectType:"user", SubjectID:fmt.Sprint(userID), ResourcePath:"Apple", Permission:"delete", Effect:"allow", Inherit:true}); err != nil { t.Fatal(err) }
+
+	h := NewHandler(s, "setup-secret")
+	router := h.Middleware(h)
+	call := func(token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/central/vault-acl/effective?user_id="+fmt.Sprint(userID)+"&path=Apple%2FMacBook%2Fboard.brd&permission=delete", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := call(userToken); rec.Code != http.StatusForbidden { t.Fatalf("regular user preview status: %d", rec.Code) }
+	if rec := call(adminToken); rec.Code != http.StatusOK { t.Fatalf("Super Admin preview status: %d body=%s", rec.Code, rec.Body.String()) } else {
+		var decision ACLDecision
+		if err := json.Unmarshal(rec.Body.Bytes(), &decision); err != nil { t.Fatal(err) }
+		if !decision.Allowed || decision.Reason != "matching_allow" || len(decision.MatchedRules) != 1 {
+			t.Fatalf("unexpected endpoint decision: %#v", decision)
+		}
+	}
+	bad := httptest.NewRequest(http.MethodGet, "/api/central/vault-acl/effective?user_id=0&path=Apple&permission=read", nil)
+	bad.Header.Set("Authorization", "Bearer "+adminToken)
+	badRec := httptest.NewRecorder()
+	router.ServeHTTP(badRec, bad)
+	if badRec.Code != http.StatusBadRequest { t.Fatalf("invalid preview request status: %d", badRec.Code) }
+}
+
+func TestBootstrapPreservesLegacyDefaultUserWildcardReadDownloadGrants(t *testing.T) {
+	s, accounts := testStore(t)
+	ctx := context.Background()
+	testBootstrap(t, s, accounts)
+
+	var count int
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM central_vault_acl WHERE subject_type='role' AND subject_id='user' AND resource_path='*' AND effect='allow' AND permission IN ('read','download')").Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 2 {
+		t.Fatalf("legacy default-user read/download ACL grants must remain; found %d", count)
+	}
+	var extra int
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM central_vault_acl WHERE resource_path='*' AND effect='allow' AND permission NOT IN ('read','download')").Scan(&extra); err != nil {
+		t.Fatal(err)
+	}
+	if extra != 0 {
+		t.Fatalf("bootstrap synthesized an additional wildcard Vault grant; found %d", extra)
+	}
+}

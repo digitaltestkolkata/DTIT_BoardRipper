@@ -13,8 +13,28 @@ $open.Title = 'Select a verified DTIT Central backup archive'
 $open.Filter = 'DTIT Central backup (*.zip)|*.zip'
 $open.Multiselect = $false
 if ($open.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { exit 0 }
-$warning = 'RESTORE WILL REPLACE THE CURRENT CENTRAL DATA DIRECTORY.' + [Environment]::NewLine + [Environment]::NewLine + 'The restore validates the manifest and file hashes, retains the previous data folder, restarts the server and checks HTTPS health. If the new data fails to start, it attempts automatic rollback.' + [Environment]::NewLine + [Environment]::NewLine + 'Continue with this backup?'
-$answer = [System.Windows.Forms.MessageBox]::Show($warning,'Confirm DTIT Central Restore','YesNo','Warning')
+$previewScript = Join-Path $PSScriptRoot 'Test-DTIT-Central-Backup.ps1'
+$previewRaw = & $previewScript -BackupPath $open.FileName
+$preview = ($previewRaw -join [Environment]::NewLine) | ConvertFrom-Json
+if (-not $preview.manifest_valid) { throw 'Backup preview did not confirm manifest integrity.' }
+$sizeGB = [Math]::Round(([double]$preview.total_bytes / 1GB),2)
+$warning = @(
+  'RESTORE WILL REPLACE THE CURRENT CENTRAL DATA DIRECTORY.'
+  ''
+  'Backup integrity: VERIFIED (SHA-256 manifest and file lengths)'
+  ('Created UTC: ' + $preview.created_utc)
+  ('Files: ' + $preview.file_count + ' · Size: ' + $sizeGB + ' GB')
+  ('Database files: ' + $preview.database_file_count + ' · Central auth DB: ' + $preview.central_auth_database_present + ' · Vault files: ' + $preview.vault_file_count)
+  ('Central TLS certificate: ' + $preview.central_tls_certificate_present)
+  ('Central TLS private key: ' + $preview.central_tls_private_key_present)
+  ('Bootstrap token included: ' + $preview.bootstrap_secret_present)
+  'License Server identity: NOT INCLUDED in this Central-only archive.'
+  ''
+  'The restore retains the previous Central data folder, restarts the server and checks HTTPS health. If startup fails, it attempts rollback.'
+  ''
+  'Continue with this backup?'
+) -join [Environment]::NewLine
+$answer = [System.Windows.Forms.MessageBox]::Show($warning,'Verified DTIT Central Restore Preview','YesNo','Warning')
 if ($answer -ne [System.Windows.Forms.DialogResult]::Yes) { exit 0 }
 try {
   $script = Join-Path $PSScriptRoot 'Restore-DTIT-Central.ps1'

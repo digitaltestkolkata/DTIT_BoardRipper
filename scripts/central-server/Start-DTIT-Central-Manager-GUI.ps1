@@ -236,6 +236,7 @@ Add-ManagerButton 'Export License TLS Certificate' 'license' 'Export-DTIT-Licens
 Add-ManagerButton 'Trust Client License Certificate' 'license' 'Install-DTIT-License-Certificate-UI.ps1' -Dialog
 Add-ManagerButton 'Create Server Backup' 'central' 'Backup-DTIT-Central-UI.ps1' -Dialog
 Add-ManagerButton 'Restore Server Backup' 'central' 'Restore-DTIT-Central-UI.ps1' -Dialog
+Add-ManagerButton 'Recover Super Admin Password' 'central' 'Reset-DTIT-Super-Admin-Password.ps1' -Dialog
 
 $refresh = New-Object System.Windows.Forms.Button
 $refresh.Text = 'Refresh status'

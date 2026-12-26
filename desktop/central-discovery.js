@@ -126,4 +126,4 @@ function discoverCentralServers(timeoutMs = 2800) {
   });
 }
 
-module.exports = { discoverCentralServers };
+module.exports = { discoverCentralServers, encodeName, makeQuery, parseResponse };

@@ -53,29 +53,65 @@ func (s *Store) DeleteACLRule(ctx context.Context,id int64) error {
 	n,err:=res.RowsAffected(); if err!=nil { return err }; if n==0 { return sql.ErrNoRows }; return nil
 }
 
-// CheckVaultAccess applies inherited folder rules. Explicit Deny always wins;
-// otherwise the closest matching Allow wins. A missing rule is denied.
-func (s *Store) CheckVaultAccess(ctx context.Context,userID int64,resourcePath,permission string) (bool,error) {
-	p,err:=normalizeACLPath(resourcePath); if err!=nil { return false,err }
-	permission=strings.ToLower(strings.TrimSpace(permission)); if !aclPermissions[permission] { return false,fmt.Errorf("unknown Vault permission") }
+// ACLMatch is a redacted explanation of a rule considered by the server-side evaluator.
+type ACLMatch struct {
+	ID int64 `json:"id"`
+	SubjectType string `json:"subject_type"`
+	SubjectID string `json:"subject_id"`
+	ResourcePath string `json:"resource_path"`
+	Effect string `json:"effect"`
+	Inherit bool `json:"inherit"`
+}
+
+// ACLDecision describes the authoritative ACL result and the rules that matched.
+// It deliberately exposes no account credentials, session data, or internal DB fields.
+type ACLDecision struct {
+	Allowed bool `json:"allowed"`
+	Permission string `json:"permission"`
+	ResourcePath string `json:"resource_path"`
+	MatchedRules []ACLMatch `json:"matched_rules"`
+	Reason string `json:"reason"`
+}
+
+// EvaluateVaultAccess applies the same rules used by file operations. Explicit
+// Deny always wins; otherwise the closest matching Allow wins. A missing rule
+// is denied. This is a read-only explanation and does not grant access.
+func (s *Store) EvaluateVaultAccess(ctx context.Context,userID int64,resourcePath,permission string) (ACLDecision,error) {
+	decision:=ACLDecision{Allowed:false,MatchedRules:[]ACLMatch{}}
+	if userID<=0 { return decision,fmt.Errorf("invalid user ID") }
+	p,err:=normalizeACLPath(resourcePath); if err!=nil { return decision,err }
+	permission=strings.ToLower(strings.TrimSpace(permission)); if !aclPermissions[permission] { return decision,fmt.Errorf("unknown Vault permission") }
+	decision.Permission=permission
+	decision.ResourcePath=p
 	var role string
-	if err:=s.db.QueryRowContext(ctx,"SELECT r.name FROM central_user_roles ur JOIN central_roles r ON r.id=ur.role_id WHERE ur.user_id=?",userID).Scan(&role); err!=nil { return false,err }
-	rows,err:=s.db.QueryContext(ctx,`SELECT subject_type,subject_id,resource_path,effect,inherit FROM central_vault_acl WHERE permission=? AND ((subject_type='user' AND subject_id=?) OR (subject_type='role' AND subject_id=? COLLATE NOCASE))`,permission,fmt.Sprint(userID),role)
-	if err!=nil { return false,err }; defer rows.Close()
+	if err:=s.db.QueryRowContext(ctx,"SELECT r.name FROM central_user_roles ur JOIN central_roles r ON r.id=ur.role_id WHERE ur.user_id=?",userID).Scan(&role); err!=nil { return decision,err }
+	rows,err:=s.db.QueryContext(ctx,`SELECT id,subject_type,subject_id,resource_path,effect,inherit FROM central_vault_acl WHERE permission=? AND ((subject_type='user' AND subject_id=?) OR (subject_type='role' AND subject_id=? COLLATE NOCASE))`,permission,fmt.Sprint(userID),role)
+	if err!=nil { return decision,err }; defer rows.Close()
 	bestDepth:=-1; allowed:=false; denied:=false
 	for rows.Next() {
-		var typ,sid,rp,effect string; var inherit int
-		if err:=rows.Scan(&typ,&sid,&rp,&effect,&inherit); err!=nil { return false,err }
-		match:=rp=="*" || p==rp
-		if !match && inherit==1 { match=strings.HasPrefix(p,rp+"/") }
+		var rule ACLMatch; var inherit int
+		if err:=rows.Scan(&rule.ID,&rule.SubjectType,&rule.SubjectID,&rule.ResourcePath,&rule.Effect,&inherit); err!=nil { return decision,err }
+		rule.Inherit=inherit==1
+		match:=rule.ResourcePath=="*" || p==rule.ResourcePath
+		if !match && rule.Inherit { match=strings.HasPrefix(p,rule.ResourcePath+"/") }
 		if !match { continue }
-		depth:=strings.Count(rp,"/")
-		if effect=="deny" { denied=true }
-		if depth>bestDepth { bestDepth=depth; allowed=effect=="allow" }
+		decision.MatchedRules=append(decision.MatchedRules,rule)
+		depth:=strings.Count(rule.ResourcePath,"/")
+		if rule.Effect=="deny" { denied=true }
+		if depth>bestDepth { bestDepth=depth; allowed=rule.Effect=="allow" }
 	}
-	if err:=rows.Err(); err!=nil { return false,err }
-	if denied { return false,nil }
-	return allowed,nil
+	if err:=rows.Err(); err!=nil { return decision,err }
+	if denied { decision.Reason="explicit_deny"; return decision,nil }
+	if allowed { decision.Allowed=true; decision.Reason="matching_allow"; return decision,nil }
+	decision.Reason="no_matching_allow"
+	return decision,nil
+}
+
+// CheckVaultAccess remains the authorization entry point used by file handlers.
+func (s *Store) CheckVaultAccess(ctx context.Context,userID int64,resourcePath,permission string) (bool,error) {
+	decision,err:=s.EvaluateVaultAccess(ctx,userID,resourcePath,permission)
+	if err!=nil { return false,err }
+	return decision.Allowed,nil
 }
 
 func (s *Store) ListACLRules(ctx context.Context) ([]ACLRule,error) {

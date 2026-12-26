@@ -20,7 +20,7 @@ on:
       - fix/license-studio-manager-offline-activation
       - feature/dtit-lan-only-50plus
       - feature/dtit-lan6-health-dashboard
-      - fix/standalone-no-central-login
+      - feature/central-admin-enterprise-v2
     paths:
       - "desktop/**"
       - "src/frontend/**"
@@ -59,6 +59,8 @@ concurrency:
 
 jobs:
   build-windows:
+    # Final packaging is manual-only; feature pushes and PR updates run validation workflows instead.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feature/central-admin-enterprise-v2')
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
@@ -71,10 +73,17 @@ jobs:
           $ErrorActionPreference = "Stop"
           $files = @(
             "scripts/central-server/Start-DTIT-Central-Manager-GUI.ps1",
+            "scripts/central-server/Backup-DTIT-Central.ps1",
+            "scripts/central-server/Restore-DTIT-Central.ps1",
+            "scripts/central-server/Restore-DTIT-Central-UI.ps1",
+            "scripts/central-server/Test-DTIT-Central-Backup.ps1",
             "scripts/license-server/Issue-DTIT-Activation-License-UI.ps1",
             "scripts/license-server/Initialize-DTIT-License-Server-UI.ps1",
             "scripts/license-server/Start-DTIT-License-Server.ps1",
             "scripts/license-server/Backup-DTIT-Signing-Key.ps1",
+            "scripts/license-server/Backup-DTIT-License-Server.ps1",
+            "scripts/license-server/Test-DTIT-License-Server-Backup.ps1",
+            "scripts/license-server/Restore-DTIT-License-Server.ps1",
             "scripts/license-server/Restore-DTIT-Signing-Key.ps1",
             "scripts/license-server/Signing-Key-Backup-Recovery-UI.ps1",
             "scripts/license-server/Initialize-DTIT-License-Server.ps1",
@@ -204,6 +213,12 @@ jobs:
           Set-Content -Path "desktop\windows-installer.iss" -Value $iss -Encoding UTF8
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "desktop\windows-installer.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+
+      - name: Build local offline Super Admin recovery utility
+        working-directory: src/backend
+        run: |
+          New-Item -ItemType Directory -Force ../../desktop/bin/win32 | Out-Null
+          go build -trimpath -ldflags="-s -w" -o ../../desktop/bin/win32/central-recovery.exe ./cmd/central-recovery
 
       - name: Build separate LAN Client and LAN Server installers
         shell: pwsh

@@ -1,0 +1,143 @@
+name: DTIT Central Administration Validation
+
+on:
+  push:
+    branches:
+      - feature/central-admin-enterprise-v2
+    paths:
+      - "src/backend/centralauth/**"
+      - "src/backend/cmd/central-recovery/**"
+      - "installer/central-server.iss"
+      - "src/frontend/src/components/CentralAdminPanel.*"
+      - "scripts/central-server/**"
+      - "scripts/license-server/**"
+      - ".github/workflows/central-admin-validation.yml"
+  pull_request:
+    branches:
+      - fix/standalone-no-central-login
+    paths:
+      - "src/backend/centralauth/**"
+      - "src/frontend/src/components/CentralAdminPanel.*"
+      - "scripts/central-server/**"
+      - "scripts/license-server/**"
+      - ".github/workflows/central-admin-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: central-admin-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validation:
+    name: Central Admin regression and syntax checks
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: true
+          cache-dependency-path: src/backend/go.sum
+
+      - name: Backend regression tests
+        working-directory: src/backend
+        run: go test ./... -count=1
+
+      - name: Race-enabled Central Auth regression tests
+        working-directory: src/backend
+        run: go test -race ./centralauth -count=1
+
+      - name: Validate PowerShell syntax
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $files = @(
+            "scripts/central-server/Backup-DTIT-Central.ps1",
+            "scripts/central-server/Restore-DTIT-Central.ps1",
+            "scripts/central-server/Test-DTIT-Central-Backup.ps1",
+            "scripts/central-server/Test-DTIT-Central-Backup-Fixtures.ps1",
+            "scripts/central-server/Test-DTIT-Coordinated-Recovery.ps1",
+            "scripts/central-server/Test-DTIT-Coordinated-Recovery-Fixtures.ps1",
+            "scripts/central-server/Invoke-DTIT-Backup-Retention.ps1",
+            "scripts/central-server/Test-DTIT-Central-LAN-Concurrency.ps1",
+            "scripts/central-server/Measure-DTIT-Central-LAN-Distributed-Evidence.ps1",
+            "scripts/central-server/Test-DTIT-Central-LAN-Distributed-Evidence.ps1",
+            "scripts/central-server/Reset-DTIT-Super-Admin-Password.ps1",
+            "scripts/license-server/Backup-DTIT-Signing-Key.ps1",
+            "scripts/license-server/Restore-DTIT-Signing-Key.ps1",
+            "scripts/license-server/Backup-DTIT-License-Server.ps1",
+            "scripts/license-server/Test-DTIT-License-Server-Backup.ps1",
+            "scripts/license-server/Test-DTIT-License-Backup-Envelope-Fixtures.ps1",
+            "scripts/license-server/Assert-DTIT-License-Backup-Zip.ps1",
+            "scripts/license-server/Test-DTIT-License-Backup-Zip-Fixtures.ps1",
+            "scripts/license-server/Restore-DTIT-License-Server.ps1",
+            "scripts/license-server/Invoke-DTIT-License-Restore-Rollback.ps1",
+            "scripts/license-server/Test-DTIT-License-Restore-Rollback-Fixtures.ps1",
+            "scripts/license-server/Signing-Key-Backup-Recovery-UI.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.ToString() }
+              throw "PowerShell syntax validation failed: $file"
+            }
+            Write-Host "PowerShell syntax valid: $file"
+          }
+
+      - name: Central backup archive fixture tests
+        shell: pwsh
+        run: ./scripts/central-server/Test-DTIT-Central-Backup-Fixtures.ps1
+
+      - name: License backup envelope fixture tests
+        shell: pwsh
+        run: ./scripts/license-server/Test-DTIT-License-Backup-Envelope-Fixtures.ps1
+
+      - name: License ZIP safety fixture tests
+        shell: pwsh
+        run: ./scripts/license-server/Test-DTIT-License-Backup-Zip-Fixtures.ps1
+
+      - name: License restore rollback failure-injection tests
+        shell: pwsh
+        run: ./scripts/license-server/Test-DTIT-License-Restore-Rollback-Fixtures.ps1
+
+      - name: Coordinated Central and License recovery preflight fixtures
+        shell: pwsh
+        run: ./scripts/central-server/Test-DTIT-Coordinated-Recovery-Fixtures.ps1
+
+      - name: Distributed LAN evidence functional tests
+        shell: pwsh
+        run: ./scripts/central-server/Test-DTIT-Central-LAN-Distributed-Evidence.ps1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+
+      - name: Desktop LAN mDNS discovery unit tests
+        run: node --test desktop/central-discovery.test.js
+
+      - name: Install frontend dependencies
+        working-directory: src/frontend
+        run: npm ci
+
+      - name: Frontend unit tests
+        working-directory: src/frontend
+        run: npm run test:unit
+
+      - name: Frontend TypeScript and production asset validation
+        working-directory: src/frontend
+        run: npm run build
+
+      - name: Validation scope
+        run: echo "Validation only. No Windows EXE, installer, LAN Server or LAN Client package is produced."
