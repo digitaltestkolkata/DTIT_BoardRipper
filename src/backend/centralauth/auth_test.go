@@ -501,3 +501,17 @@ func TestVaultACLEffectivePreviewEndpointRequiresSuperAdmin(t *testing.T) {
 	router.ServeHTTP(badRec, bad)
 	if badRec.Code != http.StatusBadRequest { t.Fatalf("invalid preview request status: %d", badRec.Code) }
 }
+
+func TestBootstrapDoesNotCreateImplicitWildcardVaultGrants(t *testing.T) {
+	s, accounts := testStore(t)
+	ctx := context.Background()
+	testBootstrap(t, s, accounts)
+
+	var count int
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM central_vault_acl WHERE resource_path='*' AND effect='allow'").Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("bootstrap must not synthesize wildcard Vault grants; found %d", count)
+	}
+}
