@@ -26,11 +26,17 @@ func TestActiveSessionInventoryAndTargetedRevocation(t *testing.T) {
 	sessions,total,err:=s.ListActiveSessions(ctx,adminToken,100,0)
 	if err!=nil { t.Fatal(err) }
 	if total!=3 || len(sessions)!=3 { t.Fatalf("expected three active sessions, got total=%d len=%d",total,len(sessions)) }
-	var targetID int64
 	var adminCurrent bool
 	for _,session:=range sessions {
-		if session.Username=="repair1" && targetID==0 { targetID=session.ID }
 		if session.Username=="rootadmin" { adminCurrent=session.Current }
+	}
+	// Identify the exact token under test, rather than relying on timestamp
+	// ordering between two sessions created in the same clock tick.
+	userSessions,_,err:=s.ListActiveSessions(ctx,userToken,100,0)
+	if err!=nil { t.Fatal(err) }
+	var targetID int64
+	for _,session:=range userSessions {
+		if session.Username=="repair1" && session.Current { targetID=session.ID }
 	}
 	if targetID<=0 || !adminCurrent { t.Fatalf("session identity/current marker missing: %#v",sessions) }
 
