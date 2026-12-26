@@ -153,9 +153,12 @@ function Invoke-ManagerScript([string]$Area,[string]$Name,[switch]$Dialog) {
     $script:Form.UseWaitCursor = $true
     $script:Form.Refresh()
     if ($Dialog) {
-      $args = '-NoProfile -STA -ExecutionPolicy Bypass -File "' + $path + '"'
-      Start-Process -FilePath $PowerShell -ArgumentList $args
-      Write-Log "Opened $Name."
+      # Always launch dialogs in an independent visible PowerShell process.
+      # The Manager UI stays alive while the child dialog is running.
+      $childArgs = @('-NoProfile','-STA','-ExecutionPolicy','Bypass','-File',('"' + $path + '"'))
+      $child = Start-Process -FilePath $PowerShell -ArgumentList $childArgs -WorkingDirectory $InstallRoot -WindowStyle Normal -PassThru
+      if (-not $child -or $child.HasExited) { throw "Could not keep the $Name dialog process running." }
+      Write-Log "Launched $Name in separate process (PID $($child.Id)). Manager remains open."
     } else {
       $psi = New-Object System.Diagnostics.ProcessStartInfo
       $psi.FileName = $PowerShell
