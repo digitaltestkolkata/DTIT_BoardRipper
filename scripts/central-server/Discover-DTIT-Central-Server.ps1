@@ -46,6 +46,7 @@ if($prefixes.Count -gt $MaxPrefixes){$prefixes=@($prefixes | Select-Object -Firs
 $found=[Collections.Generic.List[object]]::new()
 foreach($item in $prefixes){
     $hostBits=32-[int]$item.prefix
+    if($hostBits -gt 9){Write-Warning ('Skipping broad subnet {0}; automatic discovery is limited to 510 hosts per prefix.' -f $item.key);continue}
     $count=[uint32](1 -shl $hostBits)
     for([uint32]$n=1;$n -lt ($count-1);$n++){
         [uint32]$value=[uint32]$item.network + $n
