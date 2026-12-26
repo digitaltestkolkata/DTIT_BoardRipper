@@ -104,7 +104,6 @@ func centralNetworkHealthHandler(auth *centralauth.Handler, scanner *databank.Sc
 			},
 			"clients": clients,
 		}
-		auth.Store.Audit(r.Context(), principal, r.RemoteAddr, "network_health_view", "/api/admin/network/health", http.StatusOK)
 		writeHealthJSON(w, http.StatusOK, payload)
 	}
 }
