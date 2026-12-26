@@ -213,6 +213,12 @@ jobs:
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "desktop\windows-installer.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
 
+      - name: Build local offline Super Admin recovery utility
+        working-directory: src/backend
+        run: |
+          New-Item -ItemType Directory -Force ../../desktop/bin/win32 | Out-Null
+          go build -trimpath -ldflags="-s -w" -o ../../desktop/bin/win32/central-recovery.exe ./cmd/central-recovery
+
       - name: Build separate LAN Client and LAN Server installers
         shell: pwsh
         run: |
