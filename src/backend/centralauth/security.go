@@ -19,7 +19,7 @@ func (s *Store) SecuritySummary(ctx context.Context) (map[string]any,error) {
 	rows,err:=s.db.QueryContext(ctx,`SELECT occurred_at,username,action,resource,result_code FROM central_audit
 		WHERE occurred_at>=? AND (action IN ('login_failed','access_denied','license_denied','vault_acl_effective_preview',
 		'initial_setup','user_created','password_changed','role_created','role_permissions_updated',
-		'user_role_assigned','vault_acl_created','vault_acl_deleted','session_revoked',
+		'user_role_assigned','user_updated','vault_acl_created','vault_acl_deleted','session_revoked',
 		'user_sessions_revoked','audit_export'))
 		ORDER BY id DESC LIMIT 20`,cutoff)
 	if err!=nil { return nil,err }
