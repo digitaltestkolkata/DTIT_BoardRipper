@@ -67,8 +67,16 @@ try {
         $totalBytes += $length
         if ($totalBytes -gt 100GB) { throw 'Expanded backup exceeds the 100 GB safety limit.' }
     }
-    $actualFiles = @(Get-ChildItem -LiteralPath $payload -File -Recurse | Where-Object { $_.FullName -ne $manifestPath })
-    if ($actualFiles.Count -ne $expectedPaths.Count) { throw 'Backup contains missing or unmanifested files.' }
+    $actualPaths = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($actualFile in (Get-ChildItem -LiteralPath $payload -File -Recurse)) {
+        $actualRelative = $actualFile.FullName.Substring($payload.Length).TrimStart('\','/').Replace('\','/')
+        if ($actualRelative -eq 'backup-manifest.json') { continue }
+        if (-not $actualPaths.Add($actualRelative)) { throw "Backup contains duplicate extracted file path: $actualRelative" }
+    }
+    if ($actualPaths.Count -ne $expectedPaths.Count) { throw 'Backup contains missing or unmanifested files.' }
+    foreach ($expectedPath in $expectedPaths) {
+        if (-not $actualPaths.Contains($expectedPath)) { throw "Backup manifest file was not present in archive: $expectedPath" }
+    }
     & $StopScript
     $stopConfirmed = $false
     for ($i=0; $i -lt 15; $i++) {
