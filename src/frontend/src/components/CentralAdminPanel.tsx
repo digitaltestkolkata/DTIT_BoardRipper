@@ -9,6 +9,7 @@ type ACLDecision = { allowed:boolean; permission:string; resource_path:string; m
 type AuditEvent = { id: number; occurred_at: string; username: string; role: string; source_ip: string; action: string; resource: string; result_code: number };
 type AdminSession = { id:number; user_id:number; username:string; role:string; created_at:string; expires_at:string; current:boolean };
 type SecuritySummary = { window_hours:number; metrics:{login_failures:number;access_denials:number;privileged_actions:number}; policies:{password_min_length:number;password_max_length:number;session_lifetime_hours:number;login_throttle_threshold:number;login_throttle_window_minutes:number;login_throttle_storage:string;mfa_status:string;mfa_enforced:boolean}; recent_events:Array<{occurred_at:string;username:string;action:string;resource:string;result_code:number}> };
+type ServerSummary = { observed_at_utc:string; central_service:{status:string;configured:boolean;basis:string}; database:{status:string;basis:string}; license_entitlement:{status:string;plan:string;expires_at:number|null;features:string[];verified_at:string|null}; external_service_probes:{license_api:string;tls_identity:string;network_binding:string}; telemetry:{active_sessions:number;recent_authenticated_activity:number;recent_auth_failures:number;window_minutes:number;recent_events:Array<{occurred_at:string;action:string;result_code:number}>} };
 
 const panel: CSSProperties = {
   position: 'fixed', zIndex: 21000, inset: 0, padding: 22, display: 'grid', placeItems: 'center',
@@ -25,7 +26,7 @@ const cell: CSSProperties = { padding: '8px 9px', borderBottom: '1px solid var(-
 export function CentralAdminPanel({ role }: { role: string }) {
   const [open,setOpen]=useState(false);
   const [activeSection,setActiveSection]=useState('accounts');
-  const adminSections=[{id:'accounts',label:'Users'},{id:'roles',label:'Roles & permissions'},{id:'acl',label:'Vault access'},{id:'folders',label:'Folders'},{id:'sessions',label:'Active sessions'},{id:'security',label:'Security center'},{id:'audit',label:'Audit center'}];
+  const adminSections=[{id:'accounts',label:'Users'},{id:'roles',label:'Roles & permissions'},{id:'acl',label:'Vault access'},{id:'folders',label:'Folders'},{id:'sessions',label:'Active sessions'},{id:'security',label:'Security center'},{id:'server',label:'Server management'},{id:'audit',label:'Audit center'}];
   const [users,setUsers]=useState<AdminUser[]>([]);
   const [userSearch,setUserSearch]=useState('');
   const [userRoleFilter,setUserRoleFilter]=useState('all');
@@ -34,6 +35,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
   const [sessions,setSessions]=useState<AdminSession[]>([]);
   const [sessionTotal,setSessionTotal]=useState(0);
   const [securitySummary,setSecuritySummary]=useState<SecuritySummary|null>(null);
+  const [serverSummary,setServerSummary]=useState<ServerSummary|null>(null);
   const [auditUsername,setAuditUsername]=useState("");
   const [auditAction,setAuditAction]=useState("");
   const [auditResult,setAuditResult]=useState("");
@@ -74,22 +76,24 @@ export function CentralAdminPanel({ role }: { role: string }) {
   async function load() {
     setBusy(true); setError('');
     try {
-      const [ur,ar,rr,cr,sr,sec]=await Promise.all([
+      const [ur,ar,rr,cr,sr,sec,sv]=await Promise.all([
         fetch('/api/central/users',{cache:'no-store'}),
         fetch('/api/central/audit?limit=50&offset=0',{cache:'no-store'}),
         fetch('/api/central/roles',{cache:'no-store'}),
         fetch('/api/central/vault-acl',{cache:'no-store'}),
         fetch('/api/central/sessions?limit=500&offset=0',{cache:'no-store'}),
         fetch('/api/central/security',{cache:'no-store'}),
+        fetch('/api/central/server/summary',{cache:'no-store'}),
       ]);
-      if (!ur.ok || !ar.ok || !rr.ok || !cr.ok || !sr.ok || !sec.ok) throw new Error('Unable to load Central LAN administration data.');
+      if (!ur.ok || !ar.ok || !rr.ok || !cr.ok || !sr.ok || !sec.ok || !sv.ok) throw new Error('Unable to load Central LAN administration data.');
       const u=await ur.json() as {users:AdminUser[]};
       const a=await ar.json() as {events:AuditEvent[];total?:number};
       const r=await rr.json() as {roles:AdminRole[];available_permissions:PermissionCatalog};
       const acl=await cr.json() as {rules:ACLRule[]};
       const sessionData=await sr.json() as {sessions:AdminSession[];total:number};
       const securityData=await sec.json() as SecuritySummary;
-      setUsers(u.users); setEvents(a.events); setAuditTotal(a.total ?? a.events.length); setAuditOffset(0); setRoles(r.roles); setPermissionCatalog(r.available_permissions); setAclRules(acl.rules); setSessions(sessionData.sessions); setSessionTotal(sessionData.total); setSecuritySummary(securityData);
+      const serverData=await sv.json() as ServerSummary;
+      setUsers(u.users); setEvents(a.events); setAuditTotal(a.total ?? a.events.length); setAuditOffset(0); setRoles(r.roles); setPermissionCatalog(r.available_permissions); setAclRules(acl.rules); setSessions(sessionData.sessions); setSessionTotal(sessionData.total); setSecuritySummary(securityData); setServerSummary(serverData);
     } catch(e) { setError(e instanceof Error ? e.message : 'Administration request failed.'); }
     finally { setBusy(false); }
   }
@@ -468,6 +472,33 @@ export function CentralAdminPanel({ role }: { role: string }) {
               </table>
             </div>
             <small style={{color:'var(--text-secondary, #9ca3af)'}}>Security metrics are derived from persisted audit events. Login throttling state is memory-only; durable lockout history is not available. MFA is not represented as enabled.</small>
+          </>}
+        </section>
+        <section id="dtit-admin-server" className="dtit-admin-section" style={{display:'grid',gap:10}}>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'wrap'}}>
+            <h3 style={{margin:0,fontSize:14}}>Server management · read-only diagnostics</h3>
+            <button disabled={busy} onClick={()=>void load()}>Refresh diagnostics</button>
+          </div>
+          {serverSummary && <>
+            <small style={{color:'var(--text-secondary, #9ca3af)'}}>Observed {serverSummary.observed_at_utc}. Availability below reflects successful local queries, not a remote service probe.</small>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:8}}>
+              <div style={{padding:12,border:'1px solid var(--border, #334155)',borderRadius:8}}><small>Central service</small><div style={{fontSize:18,fontWeight:700}}>{serverSummary.central_service.status}</div><small>{serverSummary.central_service.configured?'Setup configured':'Setup not configured'}</small></div>
+              <div style={{padding:12,border:'1px solid var(--border, #334155)',borderRadius:8}}><small>Database</small><div style={{fontSize:18,fontWeight:700}}>{serverSummary.database.status}</div><small>Health query completed</small></div>
+              <div style={{padding:12,border:'1px solid var(--border, #334155)',borderRadius:8}}><small>License entitlement</small><div style={{fontSize:18,fontWeight:700}}>{serverSummary.license_entitlement.status}</div><small>{serverSummary.license_entitlement.plan || 'Plan unavailable'}</small></div>
+            </div>
+            <div style={{display:'grid',gap:6,padding:12,border:'1px solid var(--border, #334155)',borderRadius:8}}>
+              <strong>Service probes</strong>
+              <div>License API: {serverSummary.external_service_probes.license_api}</div>
+              <div>TLS identity: {serverSummary.external_service_probes.tls_identity}</div>
+              <div>Network binding: {serverSummary.external_service_probes.network_binding}</div>
+              <small>Unknown means no authoritative probe is available. Central API status is not used to infer License API or TLS health.</small>
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:8}}>
+              <div style={{padding:10,border:'1px solid var(--border, #334155)',borderRadius:8}}><small>Active sessions</small><div style={{fontSize:20,fontWeight:700}}>{serverSummary.telemetry.active_sessions}</div></div>
+              <div style={{padding:10,border:'1px solid var(--border, #334155)',borderRadius:8}}><small>Authenticated activity · {serverSummary.telemetry.window_minutes} min</small><div style={{fontSize:20,fontWeight:700}}>{serverSummary.telemetry.recent_authenticated_activity}</div></div>
+              <div style={{padding:10,border:'1px solid var(--border, #334155)',borderRadius:8}}><small>Authentication failures · {serverSummary.telemetry.window_minutes} min</small><div style={{fontSize:20,fontWeight:700}}>{serverSummary.telemetry.recent_auth_failures}</div></div>
+            </div>
+            <div><strong>Entitlement expiry:</strong> {serverSummary.license_entitlement.expires_at ? new Date(serverSummary.license_entitlement.expires_at*1000).toLocaleString() : 'Unknown'} <span>· Features: {serverSummary.license_entitlement.features.join(', ') || 'Unavailable'}</span></div>
           </>}
         </section>
         <section id="dtit-admin-audit" className="dtit-admin-section" style={{display:'grid',gap:8}}>
