@@ -190,7 +190,7 @@ func (s *Store) Entitlement(ctx context.Context) ([]string,int64,error) {
 
 func (s *Store) CreateUser(ctx context.Context, username, password string) (int64,error) {
 	if !validUsername(username) { return 0,fmt.Errorf("username must be 3-64 letters, numbers, dot, underscore or hyphen") }
-	if !validPassword(password) { return 0,fmt.Errorf("password must contain 4 to 14 characters") }
+	if !validPassword(password) { return 0,fmt.Errorf("password must contain 12 to 256 characters") }
 	salt:=make([]byte,16)
 	if _,err:=rand.Read(salt); err!=nil { return 0,err }
 	hash:=append(salt,passwordHash(password,salt)...)
