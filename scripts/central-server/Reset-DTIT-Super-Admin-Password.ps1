@@ -29,6 +29,8 @@ try {
     foreach ($required in @($BackupScript,$StopScript,$StartScript,$ServerExe)) {
         if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required Central Server component is missing: $required" }
     }
+    $existingProcesses = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { [string]::Equals($_.ExecutablePath,$ServerExe,[System.StringComparison]::OrdinalIgnoreCase) })
+    if ($existingProcesses.Count -gt 0 -and -not (Test-CentralHealth)) { throw 'Central Server process exists but HTTPS health is unavailable. Stop and diagnose it before creating a backup.' }
     $confirm = Read-Host 'This operation backs up Central data and replaces only the existing Super Admin password. Type RESET to continue'
     if ($confirm -cne 'RESET') { Write-Host 'Recovery cancelled. No data was changed.'; exit 0 }
 
@@ -103,7 +105,10 @@ try {
     Write-Error $_.Exception.Message
     throw
 } finally {
-    if ($stoppedByThisRun -and -not (Test-CentralHealth)) {
-        try { & $StartScript } catch { Write-Warning 'Central Server restart failed. The pre-recovery backup is preserved; inspect server logs.' }
+    if ($stoppedByThisRun) {
+        $remaining = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { [string]::Equals($_.ExecutablePath,$ServerExe,[System.StringComparison]::OrdinalIgnoreCase) })
+        if ($remaining.Count -eq 0) {
+            try { & $StartScript } catch { Write-Warning 'Central Server restart failed. The pre-recovery backup is preserved; inspect server logs.' }
+        }
     }
 }
