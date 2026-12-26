@@ -65,6 +65,16 @@ Existing installations keep their original signing key. Never regenerate a produ
 KEY-PAIR RELEASE REQUIREMENT
 The server signing pair created during initialization must match the public key embedded in the Client build. The installer includes a verifier and the issuer script fails closed if the keys do not match. A build without DTIT_LICENSE_PUBLIC_KEY cannot issue activation licenses. Do not distribute activation keys until the actual Client build has been installed and tested.
 
+FULL LICENSE SERVER BACKUP & FRESH-SERVER RESTORE
+1. Open Start Menu > DTIT Central Server > Signing Key Backup & Recovery.
+2. Select "Create Encrypted Full License Backup". The tool verifies the License Server process and refuses to copy a running-but-unhealthy database.
+3. The License Server is stopped for the database snapshot, then restarted and health-checked. The encrypted archive includes dtit-licenses.db, any SQLite sidecars present, signing-private.key, signing-public.der.b64, license-server.crt and license-server-tls.key.
+4. Choose a unique passphrase of at least 16 characters. Store the encrypted archive offline and the passphrase separately. The archive uses AES-256-CBC + HMAC-SHA256 with PBKDF2-SHA256.
+5. Use "Verify Full License Backup" to authenticate/decrypt the archive, validate every manifest hash and length, and verify the Ed25519 signing key pair without changing live data.
+6. "Restore Full Backup (Fresh Server Only)" is intentionally no-overwrite. It refuses if any existing License database, key or certificate is present. It validates the archive, stages the files, applies restricted ACLs, starts the License Server and checks HTTPS health. It is not a replacement/rotation workflow for an existing production identity.
+7. Central and License backups are separate operator steps; they are not an atomic cross-service snapshot. Record both backup timestamps and keep both archives protected.
+8. A successful backup/restore script run is not a substitute for a documented recovery rehearsal on a separate Windows Server test installation.
+
 KEY SECURITY
 - Never copy signing-private.key or license-server-tls.key to a client PC, repository, build artifact, or chat.
 - Never put the private signing key in GitHub Actions secrets or variables.
