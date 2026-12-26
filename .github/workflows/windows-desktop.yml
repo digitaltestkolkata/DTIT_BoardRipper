@@ -18,6 +18,8 @@ on:
       - feature/license-provisioning-cli
       - feature/dtit-all-in-one-server-control-center
       - fix/license-studio-manager-offline-activation
+      - feature/dtit-lan-only-50plus
+      - feature/dtit-lan6-health-dashboard
     paths:
       - "desktop/**"
       - "src/frontend/**"
@@ -35,6 +37,7 @@ on:
       - feature/p6.1-schematic-board-navigation
       - feature/p8-evidence-based-diagnosis
       - main
+      - feature/dtit-lan-only-50plus
     paths:
       - "desktop/**"
       - "src/frontend/**"
