@@ -156,3 +156,13 @@ Gate: The available CI run failed on the older commit because of the wildcard AC
 - Added UI inventory, refresh, targeted revoke and revoke-all confirmation actions. The current Super Admin session cannot be revoked from its individual row; revoke-all warns that it may require signing in again.
 
 Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain pending. P4 is not declared complete until those gates pass.
+
+### P5 — Security Center (implementation committed; verification pending)
+
+- Added a Super Admin-only, read-only security summary derived from persisted audit events over a rolling 24-hour window.
+- Reports login failures, access denials and privileged administrative actions, plus the latest security-relevant events.
+- Displays existing password length, session lifetime and login-throttle policy values.
+- Explicitly labels login-throttle state as memory-only and MFA as not implemented/not enforced. No MFA capability is claimed.
+- No new telemetry schema, lockout persistence, MFA enrollment/challenge flow, authentication change or license change.
+
+Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain pending. P5 is not declared complete until those gates pass.
