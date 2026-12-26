@@ -62,8 +62,16 @@ try {
         if ($relative -eq 'central-server.key') { $tlsPrivateKey = $true }
         if ($relative -eq 'central-bootstrap.token') { $bootstrapSecret = $true }
     }
-    $actualFiles = @(Get-ChildItem -LiteralPath $payload -File -Recurse | Where-Object { $_.FullName -ne $manifestPath })
-    if ($actualFiles.Count -ne $expectedPaths.Count) { throw 'Backup contains missing or unmanifested files.' }
+    $actualPaths = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($actualFile in (Get-ChildItem -LiteralPath $payload -File -Recurse)) {
+        $actualRelative = $actualFile.FullName.Substring($payload.Length).TrimStart('\','/').Replace('\','/')
+        if ($actualRelative -eq 'backup-manifest.json') { continue }
+        if (-not $actualPaths.Add($actualRelative)) { throw "Backup contains duplicate extracted file path: $actualRelative" }
+    }
+    if ($actualPaths.Count -ne $expectedPaths.Count) { throw 'Backup contains missing or unmanifested files.' }
+    foreach ($expectedPath in $expectedPaths) {
+        if (-not $actualPaths.Contains($expectedPath)) { throw "Backup manifest file was not present in archive: $expectedPath" }
+    }
     if (-not $centralAuthDatabase) { throw 'Central auth database is missing from the backup; restore preview is blocked.' }
     $archiveHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
     [pscustomobject]@{
