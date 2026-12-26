@@ -80,7 +80,8 @@ func (s *Store) queryAudit(ctx context.Context, filters auditQuery, limit, offse
 }
 
 func safeAuditCSVCell(value string) string {
-	if value!="" && strings.ContainsRune("=+-@\t\r",rune(value[0])) { return "'"+value }
+	trimmed:=strings.TrimLeft(value," \t\r\n")
+	if trimmed!="" && strings.ContainsRune("=+-@",rune(trimmed[0])) { return "'"+value }
 	return value
 }
 
@@ -92,7 +93,8 @@ func (h *Handler) serveAuditCenter(w http.ResponseWriter,r *http.Request,p Princ
 		events,total,err:=h.Store.queryAudit(r.Context(),filters,auditExportMax,0)
 		if err!=nil { http.Error(w,"audit export failed",http.StatusInternalServerError); return }
 		if total>auditExportMax { http.Error(w,"filtered result exceeds export limit; narrow the filters",http.StatusRequestEntityTooLarge); return }
-		resource:=fmt.Sprintf("audit_export rows=%d username=%q action=%q result=%v since=%q until=%q",total,filters.username,filters.action,filters.result,filters.since,filters.until)
+		resultFilter:="all"; if filters.result!=nil { resultFilter=fmt.Sprint(*filters.result) }
+		resource:=fmt.Sprintf("audit_export rows=%d username=%q action=%q result=%s since=%q until=%q",total,filters.username,filters.action,resultFilter,filters.since,filters.until)
 		if len(resource)>900 { resource=resource[:900] }
 		h.Store.Audit(r.Context(),p,clientIP(r),"audit_export",resource,http.StatusOK)
 		w.Header().Set("Content-Type","text/csv; charset=utf-8")
