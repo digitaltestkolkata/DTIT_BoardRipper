@@ -210,6 +210,7 @@ function buildFolderTree(files, rootName) {
 
 let mainWindow;
 let centralReconnectTimer = null;
+let centralNetworkPollTimer = null;
 let centralReconnectDelayMs = 1000;
 let centralReconnectNeedsLoad = false;
 let centralReconnectProbeRunning = false;
@@ -227,7 +228,9 @@ function getCentralNetworkSignature() {
 function stopCentralReconnectMonitor() {
   centralReconnectStopped = true;
   if (centralReconnectTimer) clearTimeout(centralReconnectTimer);
+  if (centralNetworkPollTimer) clearTimeout(centralNetworkPollTimer);
   centralReconnectTimer = null;
+  centralNetworkPollTimer = null;
 }
 
 function scheduleCentralReconnect(delayMs = centralReconnectDelayMs) {
@@ -273,20 +276,6 @@ function startCentralReconnectMonitor() {
   centralReconnectDelayMs = 1000;
   centralNetworkSignature = getCentralNetworkSignature();
   log('INFO', 'LAN reconnect monitor started; network adapters are checked every 5 seconds.');
-  const pollNetwork = () => {
-    if (centralReconnectStopped) return;
-    const signature = getCentralNetworkSignature();
-    if (signature !== centralNetworkSignature) {
-      centralNetworkSignature = signature;
-      log('INFO', 'LAN network change detected; checking Central Server immediately.');
-      if (centralReconnectTimer) clearTimeout(centralReconnectTimer);
-      centralReconnectTimer = null;
-      centralReconnectDelayMs = 1000;
-      void probeCentralServer();
-    }
-    if (!centralReconnectStopped) centralReconnectTimer = setTimeout(pollNetwork, 5000);
-  };
-  // Keep the network-change poll separate from the health retry timer.
   const poll = () => {
     if (centralReconnectStopped) return;
     const signature = getCentralNetworkSignature();
@@ -294,9 +283,11 @@ function startCentralReconnectMonitor() {
       centralNetworkSignature = signature;
       log('INFO', 'LAN network change detected; checking Central Server immediately.');
       centralReconnectDelayMs = 1000;
+      if (centralReconnectTimer) clearTimeout(centralReconnectTimer);
+      centralReconnectTimer = null;
       void probeCentralServer();
     }
-    centralReconnectTimer = setTimeout(poll, 5000);
+    centralNetworkPollTimer = setTimeout(poll, 5000);
   };
   poll();
   powerMonitor?.on('resume', () => {
