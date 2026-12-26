@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, shell, net, safeStorage } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, shell, net, safeStorage, powerMonitor } = require('electron');
 const path = require('path');
 const os = require('os');
 const { discoverCentralServers } = require('./central-discovery');
@@ -209,6 +209,104 @@ function buildFolderTree(files, rootName) {
 }
 
 let mainWindow;
+let centralReconnectTimer = null;
+let centralReconnectDelayMs = 1000;
+let centralReconnectNeedsLoad = false;
+let centralReconnectProbeRunning = false;
+let centralNetworkSignature = '';
+let centralReconnectStopped = false;
+
+function getCentralNetworkSignature() {
+  const interfaces = os.networkInterfaces();
+  return Object.entries(interfaces).flatMap(([name, entries]) =>
+    (entries || []).filter(item => !item.internal && (item.family === 'IPv4' || item.family === 4))
+      .map(item => `${name}:${item.address}/${item.netmask || ''}`)
+  ).sort().join('|');
+}
+
+function stopCentralReconnectMonitor() {
+  centralReconnectStopped = true;
+  if (centralReconnectTimer) clearTimeout(centralReconnectTimer);
+  centralReconnectTimer = null;
+}
+
+function scheduleCentralReconnect(delayMs = centralReconnectDelayMs) {
+  if (centralReconnectStopped || centralReconnectTimer || !loadSettings().centralServerUrl) return;
+  centralReconnectTimer = setTimeout(() => {
+    centralReconnectTimer = null;
+    void probeCentralServer();
+  }, Math.max(250, delayMs));
+}
+
+async function probeCentralServer() {
+  if (centralReconnectStopped || centralReconnectProbeRunning || !mainWindow || mainWindow.isDestroyed()) return;
+  const serverUrl = loadSettings().centralServerUrl;
+  if (!serverUrl) return;
+  centralReconnectProbeRunning = true;
+  try {
+    const healthUrl = new URL('/api/health', serverUrl).toString();
+    const response = await net.fetch(healthUrl, { method: 'GET' });
+    const body = response.ok ? await response.json().catch(() => null) : null;
+    if (!response.ok || body?.status !== 'ok') throw new Error(`Central health check returned HTTP ${response.status}`);
+    centralReconnectDelayMs = 1000;
+    if (centralReconnectNeedsLoad) {
+      centralReconnectNeedsLoad = false;
+      log('INFO', 'Central Server recovered; restoring the configured LAN application page.');
+      await mainWindow.loadURL(serverUrl);
+    }
+    log('INFO', 'Central LAN health check: online');
+    scheduleCentralReconnect(30000);
+  } catch (error) {
+    centralReconnectNeedsLoad = true;
+    log('WARN', 'Central LAN unavailable; retrying in ' + centralReconnectDelayMs + 'ms: ' + (error?.message || error));
+    const next = centralReconnectDelayMs;
+    centralReconnectDelayMs = Math.min(30000, centralReconnectDelayMs * 2);
+    scheduleCentralReconnect(next);
+  } finally {
+    centralReconnectProbeRunning = false;
+  }
+}
+
+function startCentralReconnectMonitor() {
+  stopCentralReconnectMonitor();
+  centralReconnectStopped = false;
+  centralReconnectDelayMs = 1000;
+  centralNetworkSignature = getCentralNetworkSignature();
+  log('INFO', 'LAN reconnect monitor started; network adapters are checked every 5 seconds.');
+  const pollNetwork = () => {
+    if (centralReconnectStopped) return;
+    const signature = getCentralNetworkSignature();
+    if (signature !== centralNetworkSignature) {
+      centralNetworkSignature = signature;
+      log('INFO', 'LAN network change detected; checking Central Server immediately.');
+      if (centralReconnectTimer) clearTimeout(centralReconnectTimer);
+      centralReconnectTimer = null;
+      centralReconnectDelayMs = 1000;
+      void probeCentralServer();
+    }
+    if (!centralReconnectStopped) centralReconnectTimer = setTimeout(pollNetwork, 5000);
+  };
+  // Keep the network-change poll separate from the health retry timer.
+  const poll = () => {
+    if (centralReconnectStopped) return;
+    const signature = getCentralNetworkSignature();
+    if (signature !== centralNetworkSignature) {
+      centralNetworkSignature = signature;
+      log('INFO', 'LAN network change detected; checking Central Server immediately.');
+      centralReconnectDelayMs = 1000;
+      void probeCentralServer();
+    }
+    centralReconnectTimer = setTimeout(poll, 5000);
+  };
+  poll();
+  powerMonitor?.on('resume', () => {
+    if (centralReconnectStopped) return;
+    log('INFO', 'System resumed; checking Central Server LAN connectivity.');
+    centralReconnectDelayMs = 1000;
+    void probeCentralServer();
+  });
+  void probeCentralServer();
+}
 
 function createWindow() {
   log('INFO', 'Creating BrowserWindow...');
@@ -284,8 +382,14 @@ function createWindow() {
     logFatal('Renderer crashed', new Error(`killed: ${killed}`));
   });
 
-  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
-    log('ERROR', `Failed to load: ${errorDescription} (code ${errorCode}) URL: ${validatedURL}`);
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    log('WARN', `Failed to load: ${errorDescription} (code ${errorCode}) URL: ${validatedURL}`);
+    if (loadSettings().centralServerUrl && isMainFrame) {
+      centralReconnectNeedsLoad = true;
+      centralReconnectDelayMs = 1000;
+      scheduleCentralReconnect(1000);
+      return; // Transient LAN loss must not produce a blocking dialog.
+    }
     dialog.showErrorBox(
       'DTIT Repair AI — Load Failed',
       `Failed to load the app.\n\n${errorDescription} (code ${errorCode})\nURL: ${validatedURL}\n\nLog: ${LOG_FILE}`,
@@ -512,8 +616,9 @@ async function boot() {
   log('INFO', 'Trial registration result: ' + trialRegistration.status);
   if (settings.centralServerUrl) {
     log('INFO', 'Central client mode: connecting to ' + settings.centralServerUrl);
+    startCentralReconnectMonitor();
     try { await mainWindow.loadURL(settings.centralServerUrl); }
-    catch (err) { log('ERROR', 'Central server load failed: ' + (err?.message || err)); }
+    catch (err) { centralReconnectNeedsLoad = true; log('WARN', 'Central server initial load failed; LAN reconnect monitor will retry: ' + (err?.message || err)); }
     return; // Never silently fall back to local sidecar or local data.
   }
   log('INFO', 'Standalone mode: starting local loopback backend automatically.');
@@ -1134,6 +1239,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+  stopCentralReconnectMonitor();
   stopCurrentBackend();
 });
 
