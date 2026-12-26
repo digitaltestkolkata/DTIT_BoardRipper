@@ -162,11 +162,11 @@ func (s *Store) HealthSummary(ctx context.Context, window time.Duration) (map[st
 		WHERE central_sessions.revoked=0 AND central_users.enabled=1 AND central_sessions.expires_at>?`,
 		time.Now().UTC().Format(time.RFC3339Nano)).Scan(&active); err != nil { return nil, err }
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM central_audit
-		WHERE occurred_at>=? AND result_code>=200 AND result_code<400 AND action<>'network_health_view'`, cutoff).Scan(&recent); err != nil { return nil, err }
+		WHERE occurred_at>=? AND result_code>=200 AND result_code<400 AND action<>'network_health_view' AND resource<>'GET /api/admin/network/health'`, cutoff).Scan(&recent); err != nil { return nil, err }
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM central_audit
 		WHERE occurred_at>=? AND (result_code=401 OR action='login_failed')`, cutoff).Scan(&failures); err != nil { return nil, err }
 	rows, err := s.db.QueryContext(ctx, `SELECT occurred_at, action, result_code FROM central_audit
-		WHERE occurred_at>=? ORDER BY id DESC LIMIT 10`, cutoff)
+		WHERE occurred_at>=? AND resource<>'GET /api/admin/network/health' ORDER BY id DESC LIMIT 10`, cutoff)
 	if err != nil { return nil, err }
 	defer rows.Close()
 	events := make([]map[string]any, 0, 10)
