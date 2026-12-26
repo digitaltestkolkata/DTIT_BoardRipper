@@ -68,7 +68,6 @@ jobs:
             "scripts/central-server/Test-DTIT-Central-LAN-Concurrency.ps1",
             "scripts/central-server/Measure-DTIT-Central-LAN-Distributed-Evidence.ps1",
             "scripts/central-server/Test-DTIT-Central-LAN-Distributed-Evidence.ps1",
-            "scripts/central-server/Discover-DTIT-Central-Server.ps1",
             "scripts/central-server/Reset-DTIT-Super-Admin-Password.ps1",
             "scripts/license-server/Backup-DTIT-Signing-Key.ps1",
             "scripts/license-server/Restore-DTIT-Signing-Key.ps1",
