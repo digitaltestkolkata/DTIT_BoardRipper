@@ -182,8 +182,8 @@ Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain 
 
 - Audited the existing Central backup/restore scripts and documented their scope in the administration UI.
 - Added a read-only backup verifier that validates ZIP paths, manifest version, duplicate/path-traversal entries, file count, expanded size, file lengths and SHA-256 hashes before restore confirmation.
-- Restore UI now displays a preview with archive date, file/database/Vault counts, Central TLS pair presence and bootstrap-token presence. The existing restore operation still performs its own validation, retains the prior Central data directory and attempts health-checked rollback.
-- The existing Central archive covers the Central ProgramData root (including its databases, Vault and Central TLS identity) but does not include the separate `%ProgramData%\DTIT\License` License Server identity/data. A separate encrypted signing-key backup exists, but the License database and TLS identity are not bundled into a coordinated recovery archive.
+- Restore UI now displays a preview with archive date, file/database/Vault counts, required `central-auth.db` presence, Central TLS pair presence and bootstrap-token presence. The verifier blocks preview when the Central auth database is absent. The existing restore operation still performs its own validation, retains the prior Central data directory and attempts health-checked rollback.
+- The existing Central archive covers the Central ProgramData root (including its databases, Vault and any Central TLS identity files stored within that root) but does not include the separate `%ProgramData%\DTIT\License` License Server identity/data. A separate encrypted signing-key backup exists, but the License database and TLS identity are not bundled into a coordinated recovery archive.
 - The archive is ACL-restricted but not encrypted. The UI warns operators to keep it on a separate protected disk and not to share it publicly.
 - Added the backup verifier to the Windows PowerShell syntax-validation list.
 - No browser-triggered restore, automatic backup, live data overwrite or License Server identity migration is introduced.
