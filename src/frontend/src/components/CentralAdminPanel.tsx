@@ -198,7 +198,7 @@ export function CentralAdminPanel({ role }: { role: string }) {
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
             <input value={newUsername} onChange={e=>setNewUsername(e.target.value)} placeholder="New username" autoComplete="off" style={{flex:'1 1 160px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
             <input type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Password (12+ characters)" autoComplete="new-password" style={{flex:'1 1 240px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
-            <button disabled={busy || !newUsername.trim() || (newPassword.length<4 || newPassword.length>14)} onClick={()=>void createUser()}>Create user</button>
+            <button disabled={busy || !newUsername.trim() || (newPassword.length<12 || newPassword.length>256)} onClick={()=>void createUser()}>Create user</button>
           </div>
           <div style={{overflowX:'auto'}}>
             <table style={table}><thead><tr>{['Username','Role','Status','Reset password','Actions'].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead>
