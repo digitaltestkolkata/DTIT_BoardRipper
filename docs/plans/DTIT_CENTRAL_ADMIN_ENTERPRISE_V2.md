@@ -166,3 +166,9 @@ Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain 
 - No new telemetry schema, lockout persistence, MFA enrollment/challenge flow, authentication change or license change.
 
 Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain pending. P5 is not declared complete until those gates pass.
+
+### P6 — Server Management (implementation pending)
+
+- Reuse existing authoritative Central health and entitlement signals where available.
+- Report unavailable service probes as unknown; do not infer License API TLS/health from Central API state.
+- Preserve existing hostnames, LAN-only networking and service protocol boundaries.
