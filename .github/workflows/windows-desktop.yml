@@ -83,6 +83,7 @@ jobs:
             "scripts/license-server/Backup-DTIT-Signing-Key.ps1",
             "scripts/license-server/Backup-DTIT-License-Server.ps1",
             "scripts/license-server/Test-DTIT-License-Server-Backup.ps1",
+            "scripts/license-server/Restore-DTIT-License-Server.ps1",
             "scripts/license-server/Restore-DTIT-Signing-Key.ps1",
             "scripts/license-server/Signing-Key-Backup-Recovery-UI.ps1",
             "scripts/license-server/Initialize-DTIT-License-Server.ps1",
