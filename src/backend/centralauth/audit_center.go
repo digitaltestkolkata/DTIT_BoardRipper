@@ -78,6 +78,11 @@ func (s *Store) queryAudit(ctxQuery auditQuery, limit, offset int) ([]map[string
 	return out,total,rows.Err()
 }
 
+func safeAuditCSVCell(value string) string {
+	if value!="" && strings.ContainsRune("=+-@\\t\\r",rune(value[0])) { return "'"+value }
+	return value
+}
+
 func (h *Handler) serveAuditCenter(w http.ResponseWriter,r *http.Request,p Principal) {
 	if r.Method!=http.MethodGet { http.Error(w,"method not allowed",http.StatusMethodNotAllowed); return }
 	filters,err:=parseAuditQuery(r)
@@ -96,7 +101,7 @@ func (h *Handler) serveAuditCenter(w http.ResponseWriter,r *http.Request,p Princ
 		_ = cw.Write([]string{"id","occurred_at_utc","user_id","username","role","source_ip","action","resource","result_code"})
 		for _,e:=range events {
 			uid:=""; if e["user_id"]!=nil { uid=fmt.Sprint(e["user_id"]) }
-			_ = cw.Write([]string{fmt.Sprint(e["id"]),fmt.Sprint(e["occurred_at"]),uid,fmt.Sprint(e["username"]),fmt.Sprint(e["role"]),fmt.Sprint(e["source_ip"]),fmt.Sprint(e["action"]),fmt.Sprint(e["resource"]),fmt.Sprint(e["result_code"])})
+			_ = cw.Write([]string{fmt.Sprint(e["id"]),safeAuditCSVCell(fmt.Sprint(e["occurred_at"])),safeAuditCSVCell(uid),safeAuditCSVCell(fmt.Sprint(e["username"])),safeAuditCSVCell(fmt.Sprint(e["role"])),safeAuditCSVCell(fmt.Sprint(e["source_ip"])),safeAuditCSVCell(fmt.Sprint(e["action"])),safeAuditCSVCell(fmt.Sprint(e["resource"])),fmt.Sprint(e["result_code"])})
 		}
 		cw.Flush()
 		return
