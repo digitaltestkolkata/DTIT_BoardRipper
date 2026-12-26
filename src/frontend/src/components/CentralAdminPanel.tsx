@@ -87,20 +87,22 @@ export function CentralAdminPanel({ role }: { role: string }) {
         fetch('/api/central/roles',{cache:'no-store'}),
         fetch('/api/central/vault-acl',{cache:'no-store'}),
         fetch('/api/central/sessions?limit=100&offset=0',{cache:'no-store'}),
-        fetch('/api/central/security',{cache:'no-store'}),
-        fetch('/api/central/server/summary',{cache:'no-store'}),
-        fetch('/api/admin/network/health',{cache:'no-store'}),
+        fetch('/api/central/security',{cache:'no-store'}).catch(()=>null),
+        fetch('/api/central/server/summary',{cache:'no-store'}).catch(()=>null),
+        fetch('/api/admin/network/health',{cache:'no-store'}).catch(()=>null),
       ]);
-      if (!ur.ok || !ar.ok || !rr.ok || !cr.ok || !sr.ok || !sec.ok || !sv.ok || !nh.ok) throw new Error('Unable to load Central LAN administration data.');
+      if (!ur.ok || !ar.ok || !rr.ok || !cr.ok || !sr.ok) throw new Error('Unable to load core Central LAN administration data.');
       const u=await ur.json() as {users:AdminUser[]};
       const a=await ar.json() as {events:AuditEvent[];total?:number};
       const r=await rr.json() as {roles:AdminRole[];available_permissions:PermissionCatalog};
       const acl=await cr.json() as {rules:ACLRule[]};
       const sessionData=await sr.json() as {sessions:AdminSession[];total:number;offset:number;has_more:boolean};
-      const securityData=await sec.json() as SecuritySummary;
-      const serverData=await sv.json() as ServerSummary;
-      const networkData=await nh.json() as NetworkHealth;
-      setUsers(u.users); setEvents(a.events); setAuditTotal(a.total ?? a.events.length); setAuditOffset(0); setRoles(r.roles); setPermissionCatalog(r.available_permissions); setAclRules(acl.rules); setSessions(sessionData.sessions); setSessionTotal(sessionData.total); setSessionOffset(sessionData.offset); setSessionHasMore(sessionData.has_more); setSecuritySummary(securityData); setServerSummary(serverData); setNetworkHealth(networkData);
+      setUsers(u.users); setEvents(a.events); setAuditTotal(a.total ?? a.events.length); setAuditOffset(0); setRoles(r.roles); setPermissionCatalog(r.available_permissions); setAclRules(acl.rules); setSessions(sessionData.sessions); setSessionTotal(sessionData.total); setSessionOffset(sessionData.offset); setSessionHasMore(sessionData.has_more);
+      const unavailable:string[]=[];
+      if(sec?.ok) setSecuritySummary(await sec.json() as SecuritySummary); else { setSecuritySummary(null); unavailable.push('Security Center'); }
+      if(sv?.ok) setServerSummary(await sv.json() as ServerSummary); else { setServerSummary(null); unavailable.push('Server Management'); }
+      if(nh?.ok) setNetworkHealth(await nh.json() as NetworkHealth); else { setNetworkHealth(null); unavailable.push('Network Health'); }
+      if(unavailable.length) setError('Partial dashboard data unavailable: '+unavailable.join(', ')+'. Core administration remains available.');
     } catch(e) { setError(e instanceof Error ? e.message : 'Administration request failed.'); }
     finally { setBusy(false); }
   }
