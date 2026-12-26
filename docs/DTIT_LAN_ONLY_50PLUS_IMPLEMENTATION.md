@@ -28,6 +28,7 @@ No VPN, Dynamic DNS, public relay, cloud tunnel, router port-forwarding or publi
 10. Added LAN-3 Client network-interface change detection (5-second polling), system-resume detection, bounded HTTPS health probes and exponential retry (1s to 30s maximum).
 11. Transient Central Client main-frame load failures no longer open a blocking error dialog; the Client retries the configured hostname and restores the page only after trusted HTTPS health succeeds.
 12. Reconnect probes have a 5-second timeout, and monitoring timers/listeners are stopped when the app exits.
+13. Added a Client-side Central Connection Status indicator showing Connected/Connecting/Reconnecting, configured hostname, last successful connection time, retry count, next retry countdown and most recent network-change time. Status is read-only and does not expose credentials or tokens.
 
 ## Important implementation boundary
 
@@ -52,6 +53,7 @@ The monitor intentionally does not force-reload an already loaded Central worksp
 - Client detects adapter/IP changes within approximately 5 seconds and rechecks the configured hostname.
 - After sleep/resume or temporary Server outage, Client retries with 1s, 2s, 4s... capped at 30s; probes time out within 5 seconds.
 - A failed initial page load recovers automatically after trusted HTTPS health returns, without switching to local mode.
+- Client status indicator reports connection state, hostname, last successful connection, retry count and next retry countdown.
 - Client certificate validation succeeds without bypass flags.
 - Unauthenticated requests remain rejected and role permissions remain enforced.
 - A DHCP address change does not change the saved hostname identity.
