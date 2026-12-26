@@ -26,7 +26,11 @@ function Test-LicenseHealth {
 function Get-Plain([Security.SecureString]$s){$b=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($s);try{[Runtime.InteropServices.Marshal]::PtrToStringBSTR($b)}finally{[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b)}}
 $pw1=$null;$pw2=$null;$p1=$null;$p2=$null;$derived=$null;$plain=$null;$aes=$null;$hmac=$null
 try{
+ $expectedExe=Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'license-server.exe'
+ $running=@(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {[string]::Equals([string]$_.ExecutablePath,[string]$expectedExe,[StringComparison]::OrdinalIgnoreCase)})
+ if($running.Count -gt 1){throw 'Multiple License Server processes are running. Stop duplicate instances before backup.'}
  $wasHealthy=Test-LicenseHealth
+ if($running.Count -eq 1 -and -not $wasHealthy){throw 'License Server process is running but HTTPS health is not verified. Backup aborted to avoid copying a live SQLite database.'}
  if($wasHealthy){
   & $stop
   $confirmed=$false
