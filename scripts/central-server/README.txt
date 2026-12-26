@@ -70,3 +70,24 @@ The initial release runs the server as a managed background process for the sign
       pwsh -NoProfile -File "<install-folder>\scripts\central-server\Test-DTIT-Central-LAN-Concurrency.ps1" -BaseUrl "https://central-server-hostname:8787" -Concurrency 50 -RequestsPerClient 5
     The script requires HTTPS with a normally trusted certificate (it does not bypass TLS validation), securely prompts for the Super Admin password, logs in once, keeps the bearer token in memory only, and runs bounded GET requests against /api/central/me, /api/central/sessions?limit=10, /api/central/security and /api/central/audit?limit=10. It does not mutate accounts, ACLs, sessions or Vault data. A confirmation phrase is required before any request is sent. The default maximum failure threshold is 1%; latency and status summaries are printed without credentials or response bodies.
     IMPORTANT: this is 50 simulated concurrent workers from ONE workstation, not proof of 50 separate physical LAN clients. Do not run against production without an approved maintenance window. For the actual 50+ client acceptance gate, distribute authenticated test clients across separate LAN PCs and record per-host results, server CPU/memory, connection saturation, error rate and latency.
+21. Required isolated Central + License restore rehearsal (P7 release gate):
+    PRECONDITIONS:
+      - Use a separate, disposable Windows Server/PC on an isolated test LAN. Never rehearse restore against production or a PC containing live customer data.
+      - Match the installed Central/License software versions to the backup's source version. Record Windows build, application commit/version, PowerShell version and disk free space.
+      - Prepare two independent backup files and their passphrases using the normal backup procedures. Keep the encrypted License archive passphrase separate from the archive. Keep the Central archive on a protected disk because it is ACL-restricted but not encrypted.
+      - Record the current Central and License TLS certificate SHA-256 fingerprints, signing public-key identity, Central user count, role/ACL counts, Vault file count and selected known file hashes from the source. Do not record passwords, bearer tokens or private key contents.
+    PREFLIGHT:
+      powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<install-folder>\scripts\central-server\Test-DTIT-Coordinated-Recovery.ps1" -CentralBackupPath "D:\DTIT-Backups\Central-Backup.zip" -LicenseBackupPath "D:\DTIT-Backups\License-Backup.dtitlicensebackup" -RecoveryPlanPath "D:\DTIT-Recovery\recovery-plan.json"
+      Review the generated plan. Confirm preflight_status=PASS and recovery_semantics=SEQUENTIAL_NOT_ATOMIC. A timestamp skew below 15 minutes is not proof of a consistent snapshot.
+    RESTORE:
+      - Snapshot the disposable test host before beginning. Ensure the test host has no Central or License data to preserve.
+      - Restore Central using Restore-DTIT-Central.ps1 -BackupPath "<Central archive>" -ConfirmRestore. Review its preview and retain the generated .pre-restore directory.
+      - Restore License using Restore-DTIT-License-Server.ps1 -BackupPath "<encrypted License archive>" -ConfirmRestore. This is allowed only on a fresh/uninitialized License data root; it must refuse overwrite if any existing License identity/data is present.
+      - Start/health-check both services. Confirm HTTPS health with normal certificate validation. Verify the restored Central account login using a controlled test credential, Super Admin role, regular-user role, explicit Vault ACL allow/deny behaviour, selected Vault file hashes, License DB availability, Ed25519 signing public-key identity and TLS certificate fingerprints.
+      - Run a product-license verification flow using a non-production test entitlement or approved test fixture. Never activate or consume a production seat merely to test recovery.
+    ROLLBACK / EVIDENCE:
+      - If any check fails, stop both services and revert the disposable host to its pre-rehearsal snapshot. Do not improvise a cross-service live rollback; the current two restores are sequential and not atomic.
+      - Preserve the recovery plan, script logs, redacted health outputs, before/after counts and hashes, restore duration, failure/rollback result and operator/date in a restricted evidence folder.
+      - Repeat the rehearsal from a clean snapshot after fixing any failure. Require a second successful rehearsal before marking P7 complete.
+    P7 ACCEPTANCE: Both data sets restore on a clean separate host, Central accounts/ACL/Vault data and License signing/TLS identities validate, service health passes, no production identity is changed, and rollback to the pre-rehearsal host snapshot is demonstrated.
+    This is an operator-run gate. The repository CI cannot prove a restore on your physical Windows Server; do not mark P7 complete until evidence from the isolated rehearsal is reviewed.
