@@ -20,6 +20,7 @@ on:
       - fix/license-studio-manager-offline-activation
       - feature/dtit-lan-only-50plus
       - feature/dtit-lan6-health-dashboard
+      - feature/central-admin-enterprise-v2
     paths:
       - "desktop/**"
       - "src/frontend/**"
@@ -59,7 +60,7 @@ concurrency:
 jobs:
   build-windows:
     # Final packaging is manual-only; feature pushes and PR updates run validation workflows instead.
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feature/central-admin-enterprise-v2')
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
