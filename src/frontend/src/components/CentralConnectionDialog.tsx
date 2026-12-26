@@ -15,8 +15,14 @@ export function CentralConnectionDialog() {
     return api.onOpenConnection(() => {
       setError('');
       setTestResult(null);
-      void api.getUrl().then(setUrl).catch(() => setUrl(''));
       setOpen(true);
+      void api.getUrl().then(async savedUrl => {
+        setUrl(savedUrl);
+        if (!savedUrl) await discoverServers();
+      }).catch(() => {
+        setUrl('');
+        void discoverServers();
+      });
     });
   }, [api]);
 
@@ -27,7 +33,14 @@ export function CentralConnectionDialog() {
     try {
       const servers = await api!.discover();
       setDiscovered(servers);
-      if (servers.length === 0) setTestResult({ ok: false, message: 'No trusted DTIT Central Server found on this LAN. Check that Server and Client are on the same network and UDP 5353 multicast is allowed.' });
+      if (servers.length === 1) {
+        setUrl(servers[0].url);
+        setTestResult({ ok: true, message: 'One trusted DTIT Central Server was auto-detected. Confirm the address, then save to connect.' });
+      } else if (servers.length > 1) {
+        setTestResult({ ok: true, message: 'Multiple trusted DTIT Central Servers found. Select the correct server below.' });
+      } else {
+        setTestResult({ ok: false, message: 'No trusted DTIT Central Server found automatically. Check that Server and Client are on the same network and UDP 5353 multicast is allowed; manual HTTPS address entry remains available.' });
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'LAN discovery failed.');
     } finally { setDiscovering(false); }
