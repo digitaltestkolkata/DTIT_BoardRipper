@@ -51,7 +51,8 @@ Source: "..\scripts\license-server\README.txt"; DestDir: "{app}\license"; Flags:
 [Icons]
 Name: "{group}\Start DTIT Central Server"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Start-DTIT-Central-Server.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\server.exe"
 Name: "{group}\Central Server Network Status"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Get-DTIT-Central-Network.ps1"""; WorkingDir: "{app}"
-Name: "{group}\Stop DTIT Central Server"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Stop-DTIT-Central-Server.ps1"""; WorkingDir: "{app}"
+Name: "{group}\Test DTIT Central LAN"; Filename: "powershell.exe"; Parameters: "-NoExit -NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Test-DTIT-Central-LAN.ps1"""; WorkingDir: "{app}"
+Name: "{group}\Stop DTIT Central Server"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Stop-DTIT-Central-Server.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\server.exe"
 Name: "{group}\Create DTIT Activation License"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\license\Issue-DTIT-Activation-License.ps1"""; WorkingDir: "{app}"
 Name: "{group}\Initialize DTIT License Server"; Filename: "powershell.exe"; Parameters: "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\license\Initialize-DTIT-License-Server-UI.ps1"""; WorkingDir: "{app}"
 Name: "{group}\Start DTIT License Server"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\license\Start-DTIT-License-Server.ps1"""; WorkingDir: "{app}"
@@ -67,14 +68,14 @@ Name: "{group}\License Server Data Folder"; Filename: "{commonappdata}\DTIT\Lice
 Name: "{group}\First Start Guide"; Filename: "{app}\README.txt"
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Install-Central-Firewall.ps1"""; Flags: runhidden waituntilterminated; StatusMsg: "Configuring Central Server private-LAN firewall..."
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\license\Install-DTIT-License-Firewall.ps1"""; Flags: runhidden waituntilterminated; StatusMsg: "Configuring License Server private-LAN firewall..."
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Install-Central-Firewall.ps1"""; Flags: runhidden waituntilterminated; StatusMsg: "Configuring Central Server LAN-only firewall..."
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\license\Install-DTIT-License-Firewall.ps1"""; Flags: runhidden waituntilterminated; StatusMsg: "Configuring License Server LAN-only firewall..."
 Filename: "powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\scripts\Start-DTIT-Central-Server.ps1"""; Flags: runhidden waituntilterminated; StatusMsg: "Starting DTIT Central Server..."
 Filename: "powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\license\Start-DTIT-License-Server-IfReady.ps1"""; Flags: runhidden waituntilterminated; StatusMsg: "Starting an already-provisioned License Server..."
 
 [UninstallRun]
-; Stop background processes before removing the installed binaries. ProgramData
-; databases, Vault files, certificates and signing keys are intentionally preserved.
+; Stop background processes before removing binaries. ProgramData databases, Vault,
+; certificates and signing keys are intentionally preserved.
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Stop-DTIT-Central-Server.ps1"""; Flags: runhidden waituntilterminated
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\license\Stop-DTIT-License-Server.ps1"""; Flags: runhidden waituntilterminated
 Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Get-NetFirewallRule -DisplayName 'DTIT Central LAN TCP 8787' -ErrorAction SilentlyContinue | Remove-NetFirewallRule; Get-NetFirewallRule -DisplayName 'DTIT License LAN TCP 8788' -ErrorAction SilentlyContinue | Remove-NetFirewallRule"""; Flags: runhidden waituntilterminated
@@ -88,9 +89,6 @@ var
 begin
   Result := '';
   PowerShellExe := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
-
-  { Stop existing processes before replacing locked binaries during upgrade.
-    On a first install the old scripts do not exist, so this is a no-op. }
   StopScript := ExpandConstant('{app}\scripts\Stop-DTIT-Central-Server.ps1');
   if FileExists(StopScript) then begin
     if not Exec(PowerShellExe, '-NoProfile -ExecutionPolicy Bypass -File "' + StopScript + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then begin
@@ -102,7 +100,6 @@ begin
       exit;
     end;
   end;
-
   StopScript := ExpandConstant('{app}\license\Stop-DTIT-License-Server.ps1');
   if FileExists(StopScript) then begin
     if not Exec(PowerShellExe, '-NoProfile -ExecutionPolicy Bypass -File "' + StopScript + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then begin
