@@ -110,3 +110,19 @@
 .dtit-admin-acl-decision .allowed { color:#8fe0bd; }
 .dtit-admin-acl-decision .denied { color:#ffaaa3; }
 .dtit-admin-acl-decision span, .dtit-admin-acl-decision small { color:#9aacc2; }
+
+/* Keyboard visibility and high-contrast focus treatment for administration controls. */
+.dtit-admin-dialog :is(button,a,input,select,textarea,[tabindex]):focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(59,130,246,.22);
+}
+@media (forced-colors:active) {
+  .dtit-admin-dialog :is(button,a,input,select,textarea,[tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .dtit-admin-nav button.is-active {
+    border: 2px solid Highlight;
+  }
+}
