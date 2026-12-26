@@ -64,11 +64,15 @@ try {
     }
     $actualPaths = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($actualFile in (Get-ChildItem -LiteralPath $payload -File -Recurse)) {
-        $actualRelative = $actualFile.FullName.Substring($payload.Length).TrimStart('\','/').Replace('\','/')
+        $actualRelative = [IO.Path]::GetRelativePath($payload,$actualFile.FullName).Replace('\','/')
         if ($actualRelative -eq 'backup-manifest.json') { continue }
         if (-not $actualPaths.Add($actualRelative)) { throw "Backup contains duplicate extracted file path: $actualRelative" }
     }
-    if ($actualPaths.Count -ne $expectedPaths.Count) { throw 'Backup contains missing or unmanifested files.' }
+    if ($actualPaths.Count -ne $expectedPaths.Count) {
+        $actualList = (@($actualPaths) -join ', ')
+        $expectedList = (@($expectedPaths) -join ', ')
+        throw "Backup contains missing or unmanifested files. Expected [$expectedList]; extracted [$actualList]."
+    }
     foreach ($expectedPath in $expectedPaths) {
         if (-not $actualPaths.Contains($expectedPath)) { throw "Backup manifest file was not present in archive: $expectedPath" }
     }
