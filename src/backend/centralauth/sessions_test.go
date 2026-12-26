@@ -2,8 +2,10 @@ package centralauth
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -127,6 +129,48 @@ func TestConcurrentSessionSecurityAndACLReadsWithFiftyWorkers(t *testing.T) {
 			if err!=nil { errs<-err; return }
 			if decision.Allowed { errs<-fmt.Errorf("default-deny ACL unexpectedly allowed an unmatched path"); return }
 		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err:=range errs { t.Error(err) }
+}
+
+func TestFiftyConcurrentAuthenticatedHTTPClientsCanReadAdminTelemetry(t *testing.T) {
+	s,accounts:=testStore(t)
+	ctx:=context.Background()
+	testBootstrap(t,s,accounts)
+	adminID,err:=s.dbUserID(ctx,"rootadmin")
+	if err!=nil { t.Fatal(err) }
+	now:=time.Now().UTC()
+	tokens:=make([]string,50)
+	for i:=range tokens {
+		tokens[i]=fmt.Sprintf("synthetic-admin-client-token-%03d",i)
+		digest:=sha256.Sum256([]byte(tokens[i]))
+		_,err:=s.db.ExecContext(ctx,"INSERT INTO central_sessions(token_hash,user_id,created_at,expires_at,revoked) VALUES(?,?,?,?,0)",digest[:],adminID,now.Format(time.RFC3339Nano),now.Add(time.Hour).Format(time.RFC3339Nano))
+		if err!=nil { t.Fatal(err) }
+	}
+	h:=NewHandler(s,"setup-secret")
+	server:=httptest.NewServer(h.Middleware(h))
+	defer server.Close()
+	client:=server.Client()
+	endpoints:=[]string{"/api/central/sessions?limit=100","/api/central/security","/api/central/audit?limit=50"}
+	errs:=make(chan error,len(tokens))
+	var wg sync.WaitGroup
+	for i,token:=range tokens {
+		wg.Add(1)
+		go func(i int,token,path string){
+			defer wg.Done()
+			req,err:=http.NewRequest(http.MethodGet,server.URL+path,nil)
+			if err!=nil { errs<-err; return }
+			req.Header.Set("Authorization","Bearer "+token)
+			resp,err:=client.Do(req)
+			if err!=nil { errs<-err; return }
+			_,copyErr:=io.Copy(io.Discard,resp.Body)
+			closeErr:=resp.Body.Close()
+			if copyErr!=nil { errs<-copyErr; return }
+			if closeErr!=nil { errs<-closeErr; return }
+			if resp.StatusCode!=http.StatusOK { errs<-fmt.Errorf("client %d GET %s returned %d",i,path,resp.StatusCode) }
+		}(i,token,endpoints[i%len(endpoints)])
 	}
 	wg.Wait()
 	close(errs)
