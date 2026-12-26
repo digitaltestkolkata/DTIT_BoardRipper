@@ -1,0 +1,131 @@
+# DTIT Central Administration v2 — Enterprise Upgrade Plan
+
+Status: Approved implementation plan
+Design direction: Modern enterprise administration workspace
+Scope: P0–P8
+Base: `fix/standalone-no-central-login` at `94e4e0c991d3c1027683f92f3ec29b4d70e7c941`
+
+## 1. Preservation contract
+
+This upgrade is additive and must preserve the existing Central LAN security and data model.
+
+- Preserve existing user IDs, usernames, password hashes, enabled state, role IDs, permission keys, user-role assignments, sessions, and session revocation semantics.
+- Preserve existing Vault ACL rows, subject identifiers, inheritance, and the current explicit-deny precedence.
+- Preserve the current SQLite database files and migration history. No reset, replacement, destructive migration, or silent data relocation.
+- Preserve the Central TLS certificate and private key, trust/hostname validation, and certificate identity.
+- Preserve product licensing, entitlement records, activation state, signing keys, and offline verification.
+- Keep authorization server-side. UI visibility is never an authorization boundary.
+- Do not expose bearer tokens, password hashes, private keys, bootstrap secrets, or raw credential material in UI, exports, or logs.
+- No public/cloud exposure; Central LAN remains LAN-only.
+
+## 2. Target navigation
+
+Modern responsive administration workspace with a persistent navigation rail, page header, health summary, contextual actions, searchable tables, clear empty/loading/error states, and accessible keyboard navigation.
+
+1. Overview
+2. User Management
+3. Roles & Permissions
+4. Vault Access (ACL)
+5. Audit Center
+6. Active Sessions
+7. Security Center
+8. Server Management
+9. Backup & Recovery
+10. System Policies
+
+The current administration functions remain available during migration. New navigation must not remove or silently change existing controls.
+
+## 3. Phased implementation
+
+### P0 — Admin shell and user management
+- Establish modern responsive layout and section navigation.
+- Add user search, role/status filters, profile summary, last-login only if a trusted server field exists, and safe account actions.
+- Protect the Super Admin account from ordinary disable/delete actions.
+- Retain the existing 12–256 character password policy and session-revocation behaviour.
+- Do not fabricate unsupported user telemetry.
+
+### P1 — RBAC
+- Permission catalogue grouped by domain.
+- Role template/clone only where backend semantics support it.
+- Compare roles and preview effective permissions.
+- Keep immutable system role protections and server-side default-deny enforcement.
+- Add tests for privilege escalation and protected-role mutation.
+
+### P2 — Vault ACL
+- Explain path scope, inheritance, Allow/Deny and effective access.
+- Add a read-only access preview only after a server-authoritative evaluator endpoint is implemented.
+- Detect conflicting rules without changing current evaluation semantics.
+- Wildcard ACL edits require explicit impact confirmation.
+- Preserve every existing ACL row.
+
+### P3 — Audit Center
+- Server-side filtering, bounded pagination, date range, action/result filters.
+- Export only the filtered authorized result set.
+- Audit export and administrative mutations.
+- Never allow ordinary admins to edit/delete audit history.
+- Add indexes only after query plans and existing data are inspected.
+
+### P4 — Active Sessions
+- Add a server-authoritative, Super Admin-protected session inventory with safe metadata.
+- Support targeted revocation and revoke-all for a user.
+- Never return raw tokens or token hashes.
+- Preserve existing session lifetime and authentication contract unless separately approved.
+
+### P5 — Security Center
+- Summarize login failures, lockouts, privileged changes and policy state using existing trusted telemetry.
+- MFA is a readiness/design item until a complete enrollment, recovery, challenge and test flow is implemented.
+- Do not display MFA as enabled until enforced server-side.
+
+### P6 — Server Management
+- Integrate existing health dashboard and diagnostics.
+- Display unknown when a service has no authoritative health signal.
+- Keep API and License service protocols distinct; never infer License API TLS/health.
+- Keep hostnames and LAN-only networking behaviour.
+
+### P7 — Backup & Recovery
+- Inventory database, entitlement, license identity, TLS identity, Vault metadata and Library storage dependencies first.
+- Add verified backup manifests, checksums, retention controls and restore preview.
+- Restore must be explicit, staged, validated and recoverable.
+- Never overwrite active data or identity silently.
+- No automatic backup/restore until recovery tests exist.
+
+### P8 — Hardening and scale validation
+- Responsive layout, accessibility, pagination and bounded polling.
+- Backend authorization tests for every privileged endpoint.
+- Migration compatibility tests against a copy of a populated legacy database.
+- Concurrent session, audit, ACL and LAN load tests at 50+ clients.
+- Windows runtime validation for Server and Client installers.
+
+## 4. API and data rules
+
+- Reuse existing endpoints where their semantics are sufficient.
+- Add narrowly scoped server endpoints only when UI requirements cannot be met safely.
+- Every new privileged endpoint must authenticate, authorize with the existing permission system, validate input, audit the outcome, and return redacted data.
+- Use additive migrations only; migration must be idempotent and tested against a populated database copy.
+- UI must handle 401, 403, offline, timeout, unknown and partial-service states explicitly.
+
+## 5. Phase gates
+
+A phase is complete only when:
+1. Its code and tests are committed.
+2. Existing relevant tests pass.
+3. New regression tests pass.
+4. Preservation checks confirm no destructive changes to identity/data contracts.
+5. Windows CI is green.
+6. Runtime checks are documented; untested behaviour remains labelled pending.
+
+## 6. Initial repository audit findings
+
+The current `CentralAdminPanel.tsx` is a single long modal containing account management, role permissions, Vault ACL, folder management and the latest 200 audit events. It currently loads users, audit, roles and ACL in parallel. Audit is capped at 200 records in the UI. The backend exposes a server-authoritative ACL evaluator (`CheckVaultAccess`) and a redacted health summary, but no UI-safe effective-access preview or session inventory endpoint was confirmed in the initial audit.
+
+The existing auth implementation uses Argon2id password hashes, opaque bearer sessions stored as hashes, 12-hour sessions, and 12–256 character password validation. These contracts are preserved.
+
+## 7. Explicit non-goals
+
+- No database reset or replacement.
+- No account/password/role/permission ID rewrite.
+- No ACL reset or reinterpretation.
+- No TLS certificate/key regeneration.
+- No licensing or activation migration.
+- No public internet, VPN, cloud relay or remote exposure.
+- No claim of MFA, backup restore, or 50+ client readiness until implemented and tested.
