@@ -22,6 +22,7 @@ import (
 
 	"boardripper/boarddb"
 	"boardripper/centralauth"
+	"boardripper/centraldiscovery"
 	"boardripper/centralvault"
 	"boardripper/centraltls"
 	"boardripper/databank"
@@ -180,6 +181,9 @@ func main() {
 		licensePublicKey:=loadCentralLicensePublicKey(dataDir)
 		if licensePublicKey=="" { log.Printf("WARNING: Central Server product features remain locked until a valid DTIT license public key is installed") }
 		centralAuthHandler = centralauth.NewHandler(authStore, bootstrapToken, licensePublicKey)
+		// Advertise the stable machine hostname on the local subnet only.
+		// Clients still validate the hostname against the pinned TLS certificate.
+		go centraldiscovery.Serve(context.Background(), centraldiscovery.Hostname(), 8787)
 	}
 
 	staticDir := os.Getenv("STATIC_DIR")
