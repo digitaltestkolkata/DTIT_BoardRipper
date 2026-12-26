@@ -63,3 +63,16 @@
 @media (prefers-reduced-motion:reduce) {
   .dtit-admin-nav button { transition:none; }
 }
+
+.dtit-admin-section-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.dtit-admin-section-heading > div { display:grid; gap:4px; }
+.dtit-admin-section-heading > div > span { color:#8295b1; font-size:11px; }
+.dtit-admin-count { display:inline-flex; align-items:center; border:1px solid rgba(52,211,153,.25); border-radius:999px; padding:5px 9px; color:#8ce0c1; background:rgba(16,185,129,.08); font-size:11px; font-weight:700; }
+.dtit-admin-user-filters { display:grid; grid-template-columns:minmax(180px,1.6fr) repeat(2,minmax(130px,1fr)) auto; gap:8px; align-items:center; }
+.dtit-admin-user-filters input, .dtit-admin-user-filters select { width:100%; box-sizing:border-box; }
+.dtit-admin-user-filters button { min-height:36px; white-space:nowrap; }
+@media (max-width:760px) {
+  .dtit-admin-user-filters { grid-template-columns:1fr 1fr; }
+  .dtit-admin-user-filters input { grid-column:1/-1; }
+  .dtit-admin-user-filters button { grid-column:1/-1; }
+}
