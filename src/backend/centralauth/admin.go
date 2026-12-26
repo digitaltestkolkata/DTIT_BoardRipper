@@ -292,6 +292,10 @@ func (h *Handler) serveAdmin(w http.ResponseWriter,r *http.Request) {
 	p,ok:=FromContext(r.Context())
 	if !ok || p.Role!=RoleSuperAdmin { http.Error(w,"forbidden",403); return }
 	if r.URL.Path=="/api/central/audit" { h.serveAuditCenter(w,r,p); return }
+	if r.URL.Path=="/api/central/sessions" || strings.HasPrefix(r.URL.Path,"/api/central/sessions/") || strings.HasSuffix(r.URL.Path,"/sessions/revoke-all") {
+		h.serveActiveSessions(w,r,p)
+		return
+	}
 	switch {
 	case r.URL.Path=="/api/central/vault-acl/effective" && r.Method==http.MethodGet:
 		userID,err:=strconv.ParseInt(r.URL.Query().Get("user_id"),10,64)
