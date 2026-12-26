@@ -185,11 +185,11 @@ Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain 
 - Restore UI now displays a preview with archive date, file/database/Vault counts, required `central-auth.db` presence, Central TLS pair presence and bootstrap-token presence. The verifier blocks preview when the Central auth database is absent. The existing restore operation still performs its own validation, retains the prior Central data directory and attempts health-checked rollback.
 - Added a separate encrypted License Server backup for `dtit-licenses.db` (including present SQLite sidecars), the Ed25519 signing pair, and the License TLS certificate/private key. The service is stopped and verified before copying; a running-but-unhealthy process causes a fail-closed abort.
 - The License archive uses AES-256-CBC + HMAC-SHA256 with PBKDF2-SHA256 (250,000 iterations), a user-supplied passphrase, and round-trip authentication/hash/key-pair verification. The archive file ACL is restricted to the current operator and local Administrators.
-- Added a read-only verifier and UI actions to create and verify the encrypted License Server backup. The separate signing-key-only backup remains available.
+- Added a read-only verifier and UI actions to create and verify the encrypted License Server backup, plus a fresh-server-only restore path. Restore authenticates the archive, checks the manifest and hashes, verifies the Ed25519 key pair, stages files, applies private-key ACLs, refuses existing identity/data and requires successful HTTPS health after startup. The separate signing-key-only backup remains available.
 - Central and License backups are separate operator steps, not a single atomic snapshot. The Central archive does not include the separate `%ProgramData%\DTIT\License` data.
 - The archive is ACL-restricted but not encrypted. The UI warns operators to keep it on a separate protected disk and not to share it publicly.
 - Added the backup verifier to the Windows PowerShell syntax-validation list.
-- No browser-triggered restore, automatic backup, live data overwrite or License Server identity migration is introduced.
+- No browser-triggered restore or automatic backup is introduced. Existing License identity/data is never overwritten; the restore path is restricted to an uninitialized License Server data root.
 
 Gate: A coordinated restore workflow that validates and restores both Central and License Server datasets, retention policy, a real restore rehearsal, populated-data recovery validation, Go/frontend tests, Windows CI and runtime checks remain pending. P7 is not declared complete until those gates pass.
 
