@@ -1,6 +1,7 @@
 package centralauth
 
 import (
+	"context"
 	"database/sql"
 	"encoding/csv"
 	"fmt"
@@ -53,15 +54,15 @@ func parseAuditQuery(r *http.Request) (auditQuery, error) {
 	return out,nil
 }
 
-func (s *Store) queryAudit(ctxQuery auditQuery, limit, offset int) ([]map[string]any,int,error) {
+func (s *Store) queryAudit(ctx context.Context, filters auditQuery, limit, offset int) ([]map[string]any,int,error) {
 	where := []string{"(?='' OR username LIKE ?)", "(?='' OR action LIKE ?)", "(? IS NULL OR result_code=?)", "(?='' OR occurred_at>=?)", "(?='' OR occurred_at<?)"}
 	var resultArg any
-	if ctxQuery.result!=nil { resultArg=*ctxQuery.result }
-	args:=[]any{ctxQuery.username,"%"+ctxQuery.username+"%",ctxQuery.action,"%"+ctxQuery.action+"%",resultArg,resultArg,ctxQuery.since,ctxQuery.since,ctxQuery.until,ctxQuery.until}
+	if filters.result!=nil { resultArg=*ctxQuery.result }
+	args:=[]any{filters.username,"%"+ctxQuery.username+"%",filters.action,"%"+ctxQuery.action+"%",resultArg,resultArg,filters.since,ctxQuery.since,filters.until,ctxQuery.until}
 	filter:=strings.Join(where," AND ")
 	var total int
-	if err:=s.db.QueryRow("SELECT COUNT(*) FROM central_audit WHERE "+filter,args...).Scan(&total); err!=nil { return nil,0,err }
-	rows,err:=s.db.Query("SELECT id,occurred_at,user_id,username,role,source_ip,action,resource,result_code FROM central_audit WHERE "+filter+" ORDER BY id DESC LIMIT ? OFFSET ?",append(args,limit,offset)...)
+	if err:=s.db.QueryRowContext(ctx,"SELECT COUNT(*) FROM central_audit WHERE "+filter,args...).Scan(&total); err!=nil { return nil,0,err }
+	rows,err:=s.db.QueryContext(ctx,"SELECT id,occurred_at,user_id,username,role,source_ip,action,resource,result_code FROM central_audit WHERE "+filter+" ORDER BY id DESC LIMIT ? OFFSET ?",append(args,limit,offset)...)
 	if err!=nil { return nil,0,err }
 	defer rows.Close()
 	out:=make([]map[string]any,0)
@@ -88,7 +89,7 @@ func (h *Handler) serveAuditCenter(w http.ResponseWriter,r *http.Request,p Princ
 	filters,err:=parseAuditQuery(r)
 	if err!=nil { http.Error(w,err.Error(),http.StatusBadRequest); return }
 	if r.URL.Query().Get("format")=="csv" {
-		events,total,err:=h.Store.queryAudit(filters,auditExportMax,0)
+		events,total,err:=h.Store.queryAudit(r.Context(),filters,auditExportMax,0)
 		if err!=nil { http.Error(w,"audit export failed",http.StatusInternalServerError); return }
 		if total>auditExportMax { http.Error(w,"filtered result exceeds export limit; narrow the filters",http.StatusRequestEntityTooLarge); return }
 		resource:=fmt.Sprintf("audit_export rows=%d username=%q action=%q result=%v since=%q until=%q",total,filters.username,filters.action,filters.result,filters.since,filters.until)
@@ -110,7 +111,7 @@ func (h *Handler) serveAuditCenter(w http.ResponseWriter,r *http.Request,p Princ
 	if raw:=r.URL.Query().Get("limit"); raw!="" { v,e:=strconv.Atoi(raw); if e!=nil || v<1 || v>auditPageMax { http.Error(w,"limit must be between 1 and 100",400); return }; limit=v }
 	offset:=0
 	if raw:=r.URL.Query().Get("offset"); raw!="" { v,e:=strconv.Atoi(raw); if e!=nil || v<0 || v>100000 { http.Error(w,"offset must be between 0 and 100000",400); return }; offset=v }
-	events,total,err:=h.Store.queryAudit(filters,limit,offset)
+	events,total,err:=h.Store.queryAudit(r.Context(),filters,limit,offset)
 	if err!=nil { http.Error(w,"audit query failed",http.StatusInternalServerError); return }
 	writeJSON(w,http.StatusOK,map[string]any{"events":events,"total":total,"limit":limit,"offset":offset,"has_more":offset+len(events)<total})
 }
