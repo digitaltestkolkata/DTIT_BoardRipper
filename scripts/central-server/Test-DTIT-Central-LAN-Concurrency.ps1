@@ -42,15 +42,17 @@ $endpoints = @(
     '/api/central/security',
     '/api/central/audit?limit=10&offset=0'
 )
+$endpointList = $endpoints
 $started = [DateTimeOffset]::UtcNow
 $results = @(1..$Concurrency | ForEach-Object -Parallel {
     $clientId = $_
     $items = [System.Collections.Generic.List[object]]::new()
     for ($requestNumber=1; $requestNumber -le $using:RequestsPerClient; $requestNumber++) {
-        $path = $using:endpoints[($requestNumber - 1) % $using:endpoints.Count]
+        $endpointList = $using:endpointList
+        $path = $endpointList[($requestNumber - 1) % $endpointList.Count]
         $watch = [Diagnostics.Stopwatch]::StartNew()
         try {
-            $response = Invoke-WebRequest -Uri ($using:base + $path) -Method Get -Headers $using:headers -TimeoutSec $using:TimeoutSeconds -SkipHttpErrorCheck
+            $response = Invoke-WebRequest -Uri ($using:base + $path) -Method Get -Headers $using:headers -TimeoutSec $using:TimeoutSeconds -MaximumRedirection 0 -SkipHttpErrorCheck
             $watch.Stop()
             $items.Add([pscustomobject]@{
                 client=$clientId; request=$requestNumber; endpoint=$path
@@ -68,6 +70,8 @@ $results = @(1..$Concurrency | ForEach-Object -Parallel {
     }
     $items
 } -ThrottleLimit $Concurrency)
+$headers = $null
+$login = $null
 $elapsed = ([DateTimeOffset]::UtcNow - $started).TotalSeconds
 $success = @($results | Where-Object { $_.status -ge 200 -and $_.status -lt 300 })
 $failed = @($results | Where-Object { $_.status -lt 200 -or $_.status -ge 300 })
