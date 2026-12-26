@@ -449,7 +449,7 @@ func TestVaultACLEffectiveDecisionDefaultsToDenyAndValidates(t *testing.T) {
 	userID, err := s.dbUserID(ctx, "repair2")
 	if err != nil { t.Fatal(err) }
 
-	decision, err := s.EvaluateVaultAccess(ctx, userID, "Dell/Latitude/board.brd", "read")
+	decision, err := s.EvaluateVaultAccess(ctx, userID, "Dell/Latitude/board.brd", "delete")
 	if err != nil { t.Fatal(err) }
 	if decision.Allowed || decision.Reason != "no_matching_allow" || len(decision.MatchedRules) != 0 {
 		t.Fatalf("unmatched path must explain default deny: %#v", decision)
@@ -476,12 +476,12 @@ func TestVaultACLEffectivePreviewEndpointRequiresSuperAdmin(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	userID, err := s.dbUserID(ctx, "repair1")
 	if err != nil { t.Fatal(err) }
-	if _, err := s.SetACLRule(ctx, ACLRule{SubjectType:"user", SubjectID:fmt.Sprint(userID), ResourcePath:"Apple", Permission:"read", Effect:"allow", Inherit:true}); err != nil { t.Fatal(err) }
+	if _, err := s.SetACLRule(ctx, ACLRule{SubjectType:"user", SubjectID:fmt.Sprint(userID), ResourcePath:"Apple", Permission:"delete", Effect:"allow", Inherit:true}); err != nil { t.Fatal(err) }
 
 	h := NewHandler(s, "setup-secret")
 	router := h.Middleware(h)
 	call := func(token string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodGet, "/api/central/vault-acl/effective?user_id="+fmt.Sprint(userID)+"&path=Apple%2FMacBook%2Fboard.brd&permission=read", nil)
+		req := httptest.NewRequest(http.MethodGet, "/api/central/vault-acl/effective?user_id="+fmt.Sprint(userID)+"&path=Apple%2FMacBook%2Fboard.brd&permission=delete", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
@@ -502,16 +502,23 @@ func TestVaultACLEffectivePreviewEndpointRequiresSuperAdmin(t *testing.T) {
 	if badRec.Code != http.StatusBadRequest { t.Fatalf("invalid preview request status: %d", badRec.Code) }
 }
 
-func TestBootstrapDoesNotCreateImplicitWildcardVaultGrants(t *testing.T) {
+func TestBootstrapPreservesLegacyDefaultUserWildcardReadDownloadGrants(t *testing.T) {
 	s, accounts := testStore(t)
 	ctx := context.Background()
 	testBootstrap(t, s, accounts)
 
 	var count int
-	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM central_vault_acl WHERE resource_path='*' AND effect='allow'").Scan(&count); err != nil {
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM central_vault_acl WHERE subject_type='role' AND subject_id='user' AND resource_path='*' AND effect='allow' AND permission IN ('read','download')").Scan(&count); err != nil {
 		t.Fatal(err)
 	}
-	if count != 0 {
-		t.Fatalf("bootstrap must not synthesize wildcard Vault grants; found %d", count)
+	if count != 2 {
+		t.Fatalf("legacy default-user read/download ACL grants must remain; found %d", count)
+	}
+	var extra int
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM central_vault_acl WHERE resource_path='*' AND effect='allow' AND permission NOT IN ('read','download')").Scan(&extra); err != nil {
+		t.Fatal(err)
+	}
+	if extra != 0 {
+		t.Fatalf("bootstrap synthesized an additional wildcard Vault grant; found %d", extra)
 	}
 }
