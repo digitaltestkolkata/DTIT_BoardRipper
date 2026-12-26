@@ -78,7 +78,7 @@ function Panel({ title, description, children, error, busy }: {
 }
 
 export function CentralAuthGate({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState<Mode>('checking');
+  const [mode, setMode] = useState<Mode>(window.electronAPI?.centralClientMode === true ? 'checking' : 'local');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -112,6 +112,12 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
     let cancelled = false;
     async function probe() {
       const requireCentralLogin = window.electronAPI?.centralClientMode === true;
+      // Standalone installations never authenticate against a Central LAN server.
+      // Only the separately packaged Central Client opts into this gate.
+      if (!requireCentralLogin) {
+        setMode('local');
+        return;
+      }
       if (window.location.protocol === 'file:') {
         if (requireCentralLogin) {
           setError('Central Client mode cannot run from a local file. Reconnect this Client to the configured Central Server.');
