@@ -50,3 +50,12 @@ The initial release runs the server as a managed background process for the sign
       powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<install-folder>\scripts\Restore-DTIT-Central.ps1" -BackupPath "D:\DTIT-Backups\Central-Backup.zip" -ConfirmRestore
     Restore verifies every listed file hash before stopping the server. It retains the previous live data directory as a timestamped .pre-restore folder so rollback remains possible. After restore, verify the server health endpoint, user login, product license status, and Vault file hashes before allowing clients to reconnect.
     Do not restore an archive from an untrusted source. A backup contains sensitive authentication and TLS key material.
+
+18. Secure offline Super Admin password recovery:
+    Use Start Menu > DTIT Central Server > Recover Super Admin Password, or run:
+      powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<install-folder>\scripts\Reset-DTIT-Super-Admin-Password.ps1"
+    This operation requires local Windows Administrator access on the Central Server PC. It first creates and verifies a protected backup under C:\ProgramData\DTIT\Backups, then stops Central Server and confirms the exact installed server.exe process is no longer running.
+    Enter the new 12-256 character password twice in secure Windows prompts. The password is sent to the local recovery executable through redirected standard input, never command-line arguments or logs.
+    Recovery changes only the existing enabled Super Admin password hash, revokes that account's sessions, and appends an audit event. It does not create accounts or change roles, ACL, TLS identity, product-license identity, entitlement or schema.
+    The tool fails closed if the database is missing, the Super Admin account/role assignment is ambiguous, or the Central Server process remains active. Afterward it restarts Central Server and verifies HTTPS health. Verify login locally before reconnecting clients.
+    Never share passwords, bootstrap tokens, private keys, database files or backup archives through chat/email. Do not delete the database or rerun first-time setup.
