@@ -26,7 +26,7 @@ func TestSecuritySummaryUsesAuditedTelemetryAndLabelsUnsupportedControls(t *test
 	summary,err:=s.SecuritySummary(ctx)
 	if err!=nil { t.Fatal(err) }
 	metrics:=summary["metrics"].(map[string]any)
-	if metrics["login_failures"]!=int64(1) || metrics["access_denials"]!=int64(1) || metrics["privileged_changes"]!=int64(1) {
+	if metrics["login_failures"]!=int64(1) || metrics["access_denials"]!=int64(1) || metrics["privileged_actions"]!=int64(1) {
 		t.Fatalf("unexpected security metrics: %#v",metrics)
 	}
 	policies:=summary["policies"].(map[string]any)
