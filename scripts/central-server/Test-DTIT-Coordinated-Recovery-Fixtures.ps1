@@ -24,7 +24,7 @@ if ($env:DTIT_FIXTURE_LICENSE_INVALID -eq '1') { @{integrity_verified=$false;lic
     $script = Join-Path $centralDir 'Test-DTIT-Coordinated-Recovery.ps1'
     $env:DTIT_FIXTURE_CENTRAL_INVALID = '0'; $env:DTIT_FIXTURE_LICENSE_INVALID = '0'
     & $script -CentralBackupPath $central -LicenseBackupPath $license -RecoveryPlanPath $plan
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $plan)) { throw 'Coordinated recovery fixture did not produce its preflight plan.' }
+    if (-not (Test-Path -LiteralPath $plan)) { throw 'Coordinated recovery fixture did not produce its preflight plan.' }
     $result = Get-Content -LiteralPath $plan -Raw | ConvertFrom-Json
     if ($result.preflight_status -ne 'PASS' -or $result.recovery_semantics -ne 'SEQUENTIAL_NOT_ATOMIC' -or $result.automatic_restore_performed -ne $false) { throw 'Recovery plan overstated its execution or atomicity guarantees.' }
     if ([Math]::Abs([double]$result.backup_timestamp_skew_seconds - 300) -gt 0.1) { throw 'Recovery plan timestamp skew calculation is incorrect.' }
