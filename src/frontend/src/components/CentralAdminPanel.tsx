@@ -24,6 +24,9 @@ export function CentralAdminPanel({ role }: { role: string }) {
   const [activeSection,setActiveSection]=useState('accounts');
   const adminSections=[{id:'accounts',label:'Users'},{id:'roles',label:'Roles & permissions'},{id:'acl',label:'Vault access'},{id:'folders',label:'Folders'},{id:'audit',label:'Audit center'}];
   const [users,setUsers]=useState<AdminUser[]>([]);
+  const [userSearch,setUserSearch]=useState('');
+  const [userRoleFilter,setUserRoleFilter]=useState('all');
+  const [userStatusFilter,setUserStatusFilter]=useState('all');
   const [events,setEvents]=useState<AuditEvent[]>([]);
   const [auditUsername,setAuditUsername]=useState("");
   const [auditAction,setAuditAction]=useState("");
@@ -185,6 +188,14 @@ export function CentralAdminPanel({ role }: { role: string }) {
     } catch(e) { setError(e instanceof Error ? e.message : 'Password reset failed.'); setBusy(false); }
   }
 
+  const filteredUsers=users.filter(user=>{
+    const q=userSearch.trim().toLowerCase();
+    const matchesSearch=!q || user.username.toLowerCase().includes(q) || String(user.id).includes(q);
+    const matchesRole=userRoleFilter==='all' || String(user.role_id)===userRoleFilter;
+    const matchesStatus=userStatusFilter==='all' || (userStatusFilter==='enabled'?user.enabled:!user.enabled);
+    return matchesSearch && matchesRole && matchesStatus;
+  });
+
   if(role!=='super_admin') return null;
   return <>
     <button onClick={()=>setOpen(true)} style={{border:'1px solid #64748b',borderRadius:6,padding:'5px 8px',cursor:'pointer',background:'#1e293b',color:'white'}}>Administration</button>
@@ -198,22 +209,32 @@ export function CentralAdminPanel({ role }: { role: string }) {
         <p className="dtit-admin-intro" style={{margin:0,fontSize:12,color:'var(--text-secondary, #9ca3af)'}}>Dynamic user accounts. The initial setup creates the owner account structure; additional Users can be added here. Disabling an account or resetting its password revokes all active sessions for that account.</p>
         {error && <div role="alert" style={{padding:10,borderRadius:7,background:'#7f1d1d33',color:'#fca5a5',fontSize:12}}>{error}</div>}
         <section id="dtit-admin-accounts" className="dtit-admin-section" style={{display:'grid',gap:8}}>
-          <h3 style={{margin:0,fontSize:14}}>Accounts ({users.length})</h3>
+          <div className="dtit-admin-section-heading"><div><h3 style={{margin:0,fontSize:14}}>User accounts</h3><span>{filteredUsers.length} of {users.length} accounts shown</span></div><span className="dtit-admin-count">{users.filter(u=>u.enabled).length} enabled</span></div>
           <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
             <input value={newUsername} onChange={e=>setNewUsername(e.target.value)} placeholder="New username" autoComplete="off" style={{flex:'1 1 160px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
             <input type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Password (12+ characters)" autoComplete="new-password" style={{flex:'1 1 240px',minWidth:0,padding:8,borderRadius:6,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
             <button disabled={busy || !newUsername.trim() || (newPassword.length<12 || newPassword.length>256)} onClick={()=>void createUser()}>Create user</button>
           </div>
+          <div className="dtit-admin-user-filters" aria-label="Filter user accounts">
+            <input aria-label="Search users" value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="Search username or user ID…" />
+            <select aria-label="Filter by role" value={userRoleFilter} onChange={e=>setUserRoleFilter(e.target.value)}>
+              <option value="all">All roles</option>{roles.map(r=><option key={r.id} value={String(r.id)}>{r.name}</option>)}
+            </select>
+            <select aria-label="Filter by account status" value={userStatusFilter} onChange={e=>setUserStatusFilter(e.target.value)}>
+              <option value="all">All statuses</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option>
+            </select>
+            <button type="button" disabled={!userSearch && userRoleFilter==='all' && userStatusFilter==='all'} onClick={()=>{setUserSearch('');setUserRoleFilter('all');setUserStatusFilter('all');}}>Clear filters</button>
+          </div>
           <div style={{overflowX:'auto'}}>
             <table style={table}><thead><tr>{['Username','Role','Status','Reset password','Actions'].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead>
-              <tbody>{users.map(u=><tr key={u.id}>
+              <tbody>{filteredUsers.map(u=><tr key={u.id}>
                 <td style={cell}>{u.username}</td><td style={cell}>{u.role}</td><td style={cell}>{u.enabled?'Enabled':'Disabled'}</td>
                 <td style={cell}><div style={{display:'flex',gap:5,minWidth:220}}>
                   <input type="password" value={passwords[u.id]||''} onChange={e=>setPasswords(old=>({...old,[u.id]:e.target.value}))} placeholder="12+ characters" style={{minWidth:0,width:'100%',padding:6,borderRadius:5,border:'1px solid #475569',background:'#0f172a',color:'white'}} />
                   <button disabled={busy} onClick={()=>void resetPassword(u)}>Reset</button>
                 </div></td>
                 <td style={cell}>{u.role==='user' ? <button disabled={busy} onClick={()=>void setEnabled(u)}>{u.enabled?'Disable':'Enable'}</button> : 'Protected'}</td>
-              </tr>)}</tbody>
+              </tr>)}{filteredUsers.length===0 && <tr><td style={cell} colSpan={5}>No accounts match these filters.</td></tr>}</tbody>
             </table>
           </div>
         </section>
