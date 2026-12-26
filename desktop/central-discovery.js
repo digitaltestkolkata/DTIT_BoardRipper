@@ -18,7 +18,7 @@ function encodeName(name) {
 
 function makeQuery() {
   const header = Buffer.alloc(12);
-  header.writeUInt16BE(Math.floor(Math.random() * 65536), 0);
+  header.writeUInt16BE(0, 0); // mDNS multicast queries use the reserved zero ID
   header.writeUInt16BE(1, 4);
   const question = Buffer.concat([
     encodeName(SERVICE),
