@@ -22,8 +22,8 @@ func (s *Store) ServerManagementSummary(ctx context.Context) (map[string]any,err
 	if entErr==nil {
 		status:="active"
 		if time.Now().UTC().Unix()>=expires { status="expired"; features=[]string{} }
-		var verifiedAt any
-		_ = s.db.QueryRowContext(ctx,"SELECT verified_at FROM central_entitlement WHERE id=1").Scan(&verifiedAt)
+		var verifiedAt string
+		if err:=s.db.QueryRowContext(ctx,"SELECT verified_at FROM central_entitlement WHERE id=1").Scan(&verifiedAt); err!=nil { return nil,err }
 		entitlement=map[string]any{"status":status,"plan":plan,"expires_at":expires,"features":features,"verified_at":verifiedAt}
 	}
 	return map[string]any{
