@@ -6,7 +6,8 @@ $scriptRoot=Split-Path -Parent $MyInvocation.MyCommand.Path
 $start=Join-Path $scriptRoot 'Start-DTIT-License-Server.ps1'
 $protect=Join-Path $scriptRoot 'Protect-DTIT-License-Key.ps1'
 $verifier=Join-Path (Split-Path -Parent $PSScriptRoot) 'license-key-verify.exe'
-if(!(Test-Path -LiteralPath $start) -or !(Test-Path -LiteralPath $protect) -or !(Test-Path -LiteralPath $verifier)){throw 'License Server recovery utilities are missing.'}
+$rollback=Join-Path $scriptRoot 'Invoke-DTIT-License-Restore-Rollback.ps1'
+if(!(Test-Path -LiteralPath $start) -or !(Test-Path -LiteralPath $protect) -or !(Test-Path -LiteralPath $verifier) -or !(Test-Path -LiteralPath $rollback)){throw 'License Server recovery utilities are missing.'}
 $installRoot=Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $expectedExe=Join-Path $installRoot 'license-server.exe'
 $running=@(Get-CimInstance Win32_Process -ErrorAction Stop|Where-Object {[string]::Equals([string]$_.ExecutablePath,[string]$expectedExe,[StringComparison]::OrdinalIgnoreCase)})
@@ -81,10 +82,10 @@ try{
  Write-Host 'License Server restore succeeded. Signing identity, database and TLS health verified.' -ForegroundColor Green
  Write-Host "Restored files: $($installed.Count). Existing data was not overwritten."
 }catch{
- $safeToRollback=$true
- if($installed.Count -gt 0){try{& (Join-Path $scriptRoot 'Stop-DTIT-License-Server.ps1')}catch{$safeToRollback=$false}}
- if($safeToRollback){foreach($file in $installed){if(Test-Path -LiteralPath $file){Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue}}}
- else{throw ('Restore failed and the License Server could not be confirmed stopped. Newly restored files were left in place for manual recovery; do not delete them while the service may be running. Cause: '+$_.Exception.Message)}
+ if($installed.Count -gt 0){
+  try { & $rollback -DataRoot $root -InstalledFiles @($installed) -StopScript (Join-Path $scriptRoot 'Stop-DTIT-License-Server.ps1') | Out-Null }
+  catch { throw ('Restore failed and rollback could not safely stop the License Server. Newly restored files were retained for manual recovery; do not delete them while the service may be running. Rollback error: '+$_.Exception.Message+' Original cause: '+$Error[0].Exception.Message) }
+ }
  throw
 }finally{
  if($aes){$aes.Dispose()};if($hmac){$hmac.Dispose()}
