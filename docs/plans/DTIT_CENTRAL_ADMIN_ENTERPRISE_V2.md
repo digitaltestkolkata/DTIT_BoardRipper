@@ -183,7 +183,7 @@ Gate: Go tests, frontend tests/type-check, Windows CI and runtime checks remain 
 - Audited the existing Central backup/restore scripts and documented their scope in the administration UI.
 - Added a read-only backup verifier that validates ZIP paths, manifest version, duplicate/path-traversal entries, file count, expanded size, file lengths and SHA-256 hashes before restore confirmation.
 - Restore UI now displays a preview with archive date, file/database/Vault counts, Central TLS pair presence and bootstrap-token presence. The existing restore operation still performs its own validation, retains the prior Central data directory and attempts health-checked rollback.
-- The existing Central archive covers the Central ProgramData root (including its databases, Vault and Central TLS identity) but does not include the separate `%ProgramData%\DTIT\License` License Server identity/data.
+- The existing Central archive covers the Central ProgramData root (including its databases, Vault and Central TLS identity) but does not include the separate `%ProgramData%\DTIT\License` License Server identity/data. A separate encrypted signing-key backup exists, but the License database and TLS identity are not bundled into a coordinated recovery archive.
 - The archive is ACL-restricted but not encrypted. The UI warns operators to keep it on a separate protected disk and not to share it publicly.
 - Added the backup verifier to the Windows PowerShell syntax-validation list.
 - No browser-triggered restore, automatic backup, live data overwrite or License Server identity migration is introduced.
@@ -194,7 +194,8 @@ Gate: Cross-service License Server identity backup/restore, retention policy, re
 
 - Added 100-row Active Sessions UI pagination, refresh controls and accessible current-section navigation state.
 - Added a 50-concurrent-operation backend regression test exercising session inventory, security summary and default-deny ACL evaluation.
-- Existing audit pagination remains bounded at 50 rows per page; session API pagination is bounded at 500 rows per request.
+- Added a populated-database reopen compatibility test proving existing user identity, session, entitlement and explicit ACL rows survive reopening without schema replacement.
+- Existing audit pagination remains bounded at 50 rows per page; session API/UI pagination is bounded at 100 rows per page and 500 rows per API request.
 - Administration refresh remains operator-triggered; no unbounded background polling was added.
 - A true 50+ simultaneous LAN-client load test, populated legacy database migration/recovery test, full accessibility audit, race-enabled Go run, Windows runtime validation and complete CI pass remain pending.
 
