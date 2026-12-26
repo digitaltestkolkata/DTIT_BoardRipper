@@ -186,8 +186,8 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
 
   async function submitSetup(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError('');
-    if (adminName.trim().length < 3 || (adminPassword.length < 4 || adminPassword.length > 14)) {
-      setError('Enter a Super Admin username (at least 3 characters) and password (4 to 14 characters).'); setBusy(false); return;
+    if (adminName.trim().length < 3 || (adminPassword.length < 12 || adminPassword.length > 256)) {
+      setError('Enter a Super Admin username (at least 3 characters) and password (12 to 256 characters).'); setBusy(false); return;
     }
     // Bootstrap only the protected Super Admin. Regular users are created
     // later from Central Administration, so initial setup has no fixed
@@ -224,7 +224,7 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
       <div style={{ padding: 12, borderRadius: 10, background: '#2563eb18', display: 'grid', gap: 10 }}>
         <strong style={{ fontSize: 13 }}>Super Admin account</strong>
         <Field label="Username" value={adminName} onChange={setAdminName} />
-        <Field label="Password (4–14 characters)" value={adminPassword} onChange={setAdminPassword} password />
+        <Field label="Password (12+ characters)" value={adminPassword} onChange={setAdminPassword} password />
       </div>
       <div style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border, #334155)', fontSize: 12, lineHeight: 1.6, color: 'var(--text-secondary, #9ca3af)' }}>
         No fixed user limit. Create and manage regular accounts after setup from the Super Admin Administration panel.
@@ -246,11 +246,11 @@ export function CentralAuthGate({ children }: { children: ReactNode }) {
     {currentUser?.role === 'super_admin' && <><CentralAdminPanel role={currentUser.role} /><CentralNetworkDashboard /></>}
     <button onClick={()=>setShowPasswordChange(v=>!v)} style={{border:0,borderRadius:5,padding:'5px 8px',cursor:'pointer'}}>Change password</button>
     {showPasswordChange && <Panel title="Change password" description="Enter your current password and choose a new password (4–14 characters). Letters, numbers and symbols are supported." error={error} busy={busy}>
-      <form onSubmit={async e=>{e.preventDefault();if(newPassword.length<4||newPassword.length>14){setError('Password must contain 4 to 14 characters.');return;}if(newPassword!==confirmPassword){setError('New passwords do not match.');return;}setBusy(true);setError('');try{const response=await fetch('/api/central/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({current_password:currentPassword,new_password:newPassword})});if(!response.ok)throw new Error(await response.text()||'Password change failed.');setShowPasswordChange(false);setCurrentPassword('');setNewPassword('');setConfirmPassword('');expire();}catch(err){setError(err instanceof Error?err.message:'Password change failed.');}finally{setBusy(false);}}} style={{display:'grid',gap:12}}>
+      <form onSubmit={async e=>{e.preventDefault();if(newPassword.length<12||newPassword.length>256){setError('Password must contain 4 to 14 characters.');return;}if(newPassword!==confirmPassword){setError('New passwords do not match.');return;}setBusy(true);setError('');try{const response=await fetch('/api/central/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({current_password:currentPassword,new_password:newPassword})});if(!response.ok)throw new Error(await response.text()||'Password change failed.');setShowPasswordChange(false);setCurrentPassword('');setNewPassword('');setConfirmPassword('');expire();}catch(err){setError(err instanceof Error?err.message:'Password change failed.');}finally{setBusy(false);}}} style={{display:'grid',gap:12}}>
         <Field label="Current password" value={currentPassword} onChange={setCurrentPassword} password />
         <Field label="New password (4–14 characters)" value={newPassword} onChange={setNewPassword} password />
         <Field label="Confirm new password" value={confirmPassword} onChange={setConfirmPassword} password />
-        <button disabled={busy||!currentPassword||newPassword.length<4||newPassword.length>14||!confirmPassword} type="submit" style={{...inputStyle,background:'#2563eb',border:0,fontWeight:700}}>Update password</button>
+        <button disabled={busy||!currentPassword||newPassword.length<12||newPassword.length>256||!confirmPassword} type="submit" style={{...inputStyle,background:'#2563eb',border:0,fontWeight:700}}>Update password</button>
         <button type="button" onClick={()=>setShowPasswordChange(false)}>Cancel</button>
       </form>
     </Panel>}
