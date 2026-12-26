@@ -216,8 +216,15 @@ let centralReconnectNeedsLoad = false;
 let centralReconnectProbeRunning = false;
 let centralNetworkSignature = '';
 let centralReconnectStopped = false;
+let centralConnectionOnline = false;
+let centralLastSuccessAt = null;
+let centralLastError = null;
+let centralRetryCount = 0;
+let centralNextRetryAt = null;
+let centralNetworkChangedAt = null;
 function handleCentralSystemResume() {
   if (centralReconnectStopped) return;
+  centralNetworkChangedAt = Date.now();
   log('INFO', 'System resumed; checking Central Server LAN connectivity.');
   centralReconnectDelayMs = 1000;
   if (centralReconnectTimer) clearTimeout(centralReconnectTimer);
@@ -268,6 +275,11 @@ async function probeCentralServer() {
     const body = response.ok ? await response.json().catch(() => null) : null;
     if (!response.ok || body?.status !== 'ok') throw new Error(`Central health check returned HTTP ${response.status}`);
     centralReconnectDelayMs = 1000;
+    centralConnectionOnline = true;
+    centralLastSuccessAt = Date.now();
+    centralLastError = null;
+    centralRetryCount = 0;
+    centralNextRetryAt = null;
     if (centralReconnectNeedsLoad) {
       centralReconnectNeedsLoad = false;
       log('INFO', 'Central Server recovered; restoring the configured LAN application page.');
@@ -276,8 +288,12 @@ async function probeCentralServer() {
     log('INFO', 'Central LAN health check: online');
     scheduleCentralReconnect(30000);
   } catch (error) {
-    log('WARN', 'Central LAN unavailable; retrying in ' + centralReconnectDelayMs + 'ms: ' + (error?.message || error));
+    centralConnectionOnline = false;
+    centralLastError = String(error?.message || error).slice(0, 240);
+    centralRetryCount += 1;
     const next = centralReconnectDelayMs;
+    centralNextRetryAt = Date.now() + next;
+    log('WARN', 'Central LAN unavailable; retrying in ' + next + 'ms: ' + centralLastError);
     centralReconnectDelayMs = Math.min(30000, centralReconnectDelayMs * 2);
     scheduleCentralReconnect(next);
   } finally {
@@ -296,6 +312,7 @@ function startCentralReconnectMonitor() {
     const signature = getCentralNetworkSignature();
     if (signature !== centralNetworkSignature) {
       centralNetworkSignature = signature;
+      centralNetworkChangedAt = Date.now();
       log('INFO', 'LAN network change detected; checking Central Server immediately.');
       centralReconnectDelayMs = 1000;
       if (centralReconnectTimer) clearTimeout(centralReconnectTimer);
@@ -650,6 +667,21 @@ async function openFileDialog() {
 ipcMain.handle('show-open-dialog', () => openFileDialog());
 
 ipcMain.handle('central:get-url', () => loadSettings().centralServerUrl || '');
+ipcMain.handle('central:get-connection-status', () => {
+  const serverUrl = loadSettings().centralServerUrl || '';
+  let hostname = '';
+  try { hostname = serverUrl ? new URL(serverUrl).hostname : ''; } catch {}
+  return {
+    configured: Boolean(serverUrl),
+    hostname,
+    online: centralConnectionOnline,
+    lastSuccessAt: centralLastSuccessAt,
+    lastError: centralLastError,
+    retryCount: centralRetryCount,
+    nextRetryAt: centralNextRetryAt,
+    networkChangedAt: centralNetworkChangedAt || null,
+  };
+});
 ipcMain.handle('central:discover', async () => {
   const candidates = await discoverCentralServers();
   const verified = [];
