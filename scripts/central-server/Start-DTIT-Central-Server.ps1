@@ -16,7 +16,9 @@ if (Test-Path $PidFile) {
     $oldPid = 0
     [void][int]::TryParse((Get-Content -Raw $PidFile),[ref]$oldPid)
     if ($oldPid -gt 0 -and (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) {
-        $health = & curl.exe -k -sS --max-time 3 'https://127.0.0.1:8787/api/health' 2>$null
+        $certPath = Join-Path $DataRoot 'central-server.crt'
+        if (-not (Test-Path -LiteralPath $certPath -PathType Leaf)) { throw 'Central TLS certificate is missing; refusing an unverified health check.' }
+        $health = & curl.exe --cacert $certPath --silent --show-error --max-time 3 'https://localhost:8787/api/health' 2>$null
         if ($LASTEXITCODE -eq 0 -and $health -match '"status"\s*:\s*"ok"') {
             Write-Host "DTIT Central Server is already running and healthy (PID $oldPid)." -ForegroundColor Green
             exit 0
@@ -49,7 +51,9 @@ for ($attempt = 0; $attempt -lt 30; $attempt++) {
     Start-Sleep -Seconds 1
     $check = Get-Process -Id $process.Id -ErrorAction SilentlyContinue
     if (-not $check) { break }
-    $health = & curl.exe -k -sS --max-time 3 'https://127.0.0.1:8787/api/health' 2>$null
+    $certPath = Join-Path $DataRoot 'central-server.crt'
+    if (-not (Test-Path -LiteralPath $certPath -PathType Leaf)) { break }
+    $health = & curl.exe --cacert $certPath --silent --show-error --max-time 3 'https://localhost:8787/api/health' 2>$null
     if ($LASTEXITCODE -eq 0 -and $health -match '"status"\s*:\s*"ok"') {
         $healthy = $true
         break
