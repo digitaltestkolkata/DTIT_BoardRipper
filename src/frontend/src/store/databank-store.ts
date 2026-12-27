@@ -879,43 +879,45 @@ class DatabankStore extends Emitter {
 
   /** Safely fetch JSON from the backend, returning null if unavailable. */
   private async apiFetch<T>(url: string, init?: RequestInit): Promise<T | null> {
-    // No backend, no request. Every caller already treats null as "not
-    // available", but a fired-and-failed request is not the same as no
-    // request: the lite build asserts zero /api traffic, and on Electron
-    // without the sidecar these resolve against file:// for nothing. The
-    // per-call hasBackend() guards elsewhere stay — this is the backstop for
-    // the ones that slip through (fetchFileDetail on every file click).
     if (!hasBackend()) return null;
     const method = init?.method ?? 'GET';
-    // During the post-update settle window the proxy → new container handoff
-    // routinely produces 502/503 for a few seconds; treat those as expected
-    // and demote to a debug log so the user doesn't read them as a broken
-    // update in the Debug panel.
     const settling = updateStore.isPostRestartSettling;
+    let res: Response;
     try {
-      const res = await fetch(url, init);
-      if (!res.ok) {
-        // Surface the status + URL on every failure so a stale backend
-        // (e.g. missing the PATCH /api/databank/bindings/{id} route) shows
-        // up in devtools instead of silently leaving the UI unchanged.
-        if (settling) log.scan.log(`API ${method} ${url} → HTTP ${res.status} (post-restart settle)`);
-        else log.scan.warn(`API ${method} ${url} → HTTP ${res.status}`);
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        log.scan.warn(`API ${method} ${url} → unexpected content-type: ${contentType}`);
-        throw new Error('Expected JSON, got ' + contentType);
-      }
-      this._backendWarned = false;
-      this._setBackendState('ok');
-      return await res.json();
-    } catch {
+      res = await fetch(url, init);
+    } catch (error) {
+      // Only transport failures mean the backend is unreachable. HTTP errors
+      // (401/403/404/5xx) prove that an HTTP server answered and must not start
+      // the reconnect loop; Central Client permission failures previously
+      // toggled the Library between Connected and Backend unreachable forever.
       if (!this._backendWarned && !settling) {
-        log.scan.warn('Backend unavailable — is the BoardRipper server running? (dev: go backend on :1336)');
+        log.scan.warn(`Backend transport unavailable for ${method} ${url}: ${error instanceof Error ? error.message : String(error)}`);
         this._backendWarned = true;
       }
       this._setBackendState('down');
+      return null;
+    }
+
+    this._backendWarned = false;
+    this._setBackendState('ok');
+    if (!res.ok) {
+      const message = `API ${method} ${url} → HTTP ${res.status}`;
+      if (res.status === 401) log.scan.warn(message + ' (Central session required or expired)');
+      else if (res.status === 403) log.scan.warn(message + ' (signed-in Central role lacks permission)');
+      else if (settling) log.scan.log(message + ' (post-restart settle)');
+      else log.scan.warn(message);
+      return null;
+    }
+
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.toLowerCase().includes('application/json')) {
+      log.scan.warn(`API ${method} ${url} → unexpected content-type: ${contentType}`);
+      return null;
+    }
+    try {
+      return await res.json() as T;
+    } catch (error) {
+      log.scan.warn(`API ${method} ${url} → invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
       return null;
     }
   }
@@ -1226,7 +1228,34 @@ class DatabankStore extends Emitter {
       this._stats = stats;
       this._persistStats();
     }
-    const signature = stats ? libraryCache.signatureFor(stats) : null;
+    // If stats cannot be read, do not start a new stream: that would clear
+    // the currently displayed rows and then fail again on the same permission
+    // or network condition. Rehydrate the last complete local snapshot when
+    // possible. This cache is a read-only fallback, never the source of truth.
+    if (!stats) {
+      if (this._files.length === 0 && cachedMeta?.signature) {
+        libraryLoadStore.setPhase('cache', t('library.load.checkingCache', 'Checking local cache…'));
+        const cached = await libraryCache.streamChunks(cachedMeta.signature, (chunk) => {
+          this._appendFiles(chunk);
+          libraryLoadStore.advance(this._files.length, cachedMeta.total);
+          this._scheduleStreamNotify();
+        });
+        if (cached.ok) {
+          this._finalizeFiles(cachedMeta.signature);
+          log.scan.log(`Central Library unavailable; restored cached snapshot (${this._files.length} files)`);
+        } else {
+          log.scan.warn('Central Library unavailable and the cached snapshot is incomplete');
+        }
+      } else if (this._files.length > 0) {
+        log.scan.warn('Central Library refresh failed; keeping the previously displayed Library rows');
+      }
+      libraryLoadStore.finish();
+      this._loading = false;
+      this.notify();
+      return;
+    }
+
+    const signature = libraryCache.signatureFor(stats);
 
     // In-memory hit — nothing to do.
     if (signature && this._filesComplete && this._filesSignature === signature) {
