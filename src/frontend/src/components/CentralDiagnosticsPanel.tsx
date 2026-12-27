@@ -16,12 +16,36 @@ export function CentralDiagnosticsPanel() {
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<Awaited<ReturnType<NonNullable<typeof api>['runDiagnostics']>> | null>(null);
   const [error, setError] = useState('');
+  const [appChecks, setAppChecks] = useState<Array<{ label: string; ok: boolean; detail: string }>>([]);
 
   if (!window.electronAPI?.centralClientMode || !api?.runDiagnostics) return null;
 
   async function run() {
     setBusy(true); setError('');
-    try { setReport(await api!.runDiagnostics()); }
+    try {
+      const nativeReport = await api!.runDiagnostics();
+      setReport(nativeReport);
+      // The CentralAuthGate injects the existing Central session token into
+      // same-origin API calls. These are read-only checks; no file is modified.
+      const checks: Array<{ label: string; ok: boolean; detail: string }> = [];
+      const meResponse = await fetch('/api/central/me', { cache: 'no-store' });
+      checks.push({
+        label: 'Central account authentication',
+        ok: meResponse.ok,
+        detail: meResponse.ok ? 'Authenticated Central session accepted.' : 'HTTP ' + meResponse.status + (meResponse.status === 401 ? ' · Sign in again.' : ''),
+      });
+      if (meResponse.ok) {
+        const statsResponse = await fetch('/api/databank/stats', { cache: 'no-store' });
+        checks.push({
+          label: 'Library metadata permission',
+          ok: statsResponse.ok,
+          detail: statsResponse.ok ? 'Read-only Library statistics endpoint is accessible.' : 'HTTP ' + statsResponse.status + (statsResponse.status === 403 ? ' · Current account has no read permission.' : ''),
+        });
+      } else {
+        checks.push({ label: 'Library metadata permission', ok: false, detail: 'Skipped because Central authentication did not pass.' });
+      }
+      setAppChecks(checks);
+    }
     catch (e) { setError(e instanceof Error ? e.message : 'Diagnostics failed.'); }
     finally { setBusy(false); }
   }
@@ -59,22 +83,26 @@ export function CentralDiagnosticsPanel() {
         {report && <>
           <div style={{ fontSize: 11, opacity: .7 }}>Generated: {new Date(report.generatedAt).toLocaleString()} · Server: {report.hostname || 'Not configured'}</div>
           {report.error && <div role="alert" style={{ color: '#fca5a5' }}>{report.error}</div>}
-          <Section title="1. Network adapters">
+          <Section title="1. Central account and Library permission">
+            {appChecks.length ? appChecks.map((check, i) => <div key={i} style={{ fontSize: 12 }}><Result ok={check.ok} text={check.label + ' · ' + check.detail} /></div>) : <div style={{ fontSize: 12, opacity: .7 }}>Application permission checks have not run yet.</div>}
+            <div style={{ fontSize: 11, opacity: .7 }}>File-opening is verified by opening a permitted BoardView, Schematic, BIOS or Image from the Library; this diagnostic does not download or expose file contents.</div>
+          </Section>
+          <Section title="2. Network adapters">
             {report.adapters.length ? report.adapters.map((a, i) => <div key={i} style={{ fontSize: 12 }}>{a.name} · IPv{a.family === 'IPv6' || a.family === 6 ? '6' : '4'} · {a.address}</div>) : <div style={{ fontSize: 12, opacity: .7 }}>No active non-loopback adapters reported.</div>}
           </Section>
-          <Section title="2. DNS hostname resolution">
+          <Section title="3. DNS hostname resolution">
             {report.dns.map((d, i) => <div key={i} style={{ fontSize: 12 }}><Result ok={Boolean(d.address)} text={d.address ? `${d.address} (IPv${d.family})` : d.error || 'No DNS result'} /></div>)}
           </Section>
-          <Section title="3. TCP reachability">
+          <Section title="4. TCP reachability">
             {report.tcp.map(item => <div key={item.port} style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 8 }}><span>TCP {item.port} · {item.durationMs} ms</span><Result ok={item.ok} text={item.message} /></div>)}
           </Section>
-          <Section title="4. TLS certificate validation">
+          <Section title="5. TLS certificate validation">
             {report.tls.map(item => <div key={item.port} style={{ display: 'grid', gap: 3, fontSize: 12 }}>
               <Result ok={item.ok} text={`TLS ${item.port}: ${item.message}`} />
               {item.certificate && <div style={{ opacity: .75, overflowWrap: 'anywhere' }}>Subject: {item.certificate.subject || '—'} · Valid to: {item.certificate.validTo || '—'} · SHA-256: {item.certificate.fingerprint256 || '—'}</div>}
             </div>)}
           </Section>
-          <Section title="5. mDNS discovery (UDP 5353)">
+          <Section title="6. mDNS discovery (UDP 5353)">
             {report.mdns.length ? report.mdns.map((item, i) => <div key={i} style={{ fontSize: 12 }}>{item.host ? <Result ok text={`${item.host} · ${item.url}`} /> : item.error || 'No trusted service announcement received.'}</div>) : <Result ok={false} text="No DTIT Central announcement found. Multicast may be blocked." />}
           </Section>
           <div style={{ fontSize: 11, opacity: .65 }}>The report excludes passwords, tokens, private keys and database paths. A TLS warning on port 8788 is diagnostic only; verify the License Server protocol and deployment configuration.</div>
