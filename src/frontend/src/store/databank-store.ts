@@ -899,15 +899,25 @@ class DatabankStore extends Emitter {
     }
 
     this._backendWarned = false;
-    this._setBackendState('ok');
     if (!res.ok) {
       const message = `API ${method} ${url} → HTTP ${res.status}`;
-      if (res.status === 401) log.scan.warn(message + ' (Central session required or expired)');
-      else if (res.status === 403) log.scan.warn(message + ' (signed-in Central role lacks permission)');
-      else if (settling) log.scan.log(message + ' (post-restart settle)');
-      else log.scan.warn(message);
+      // Gateway failures indicate the Central service may be restarting or
+      // unreachable behind its proxy. Keep those on the reconnect path;
+      // authorization, missing-route and validation responses do not.
+      if ([502, 503, 504].includes(res.status)) {
+        if (settling) log.scan.log(message + ' (post-restart settle)');
+        else log.scan.warn(message + ' (gateway unavailable)');
+        this._setBackendState('down');
+      } else {
+        this._setBackendState('ok');
+        if (res.status === 401) log.scan.warn(message + ' (Central session required or expired)');
+        else if (res.status === 403) log.scan.warn(message + ' (signed-in Central role lacks permission)');
+        else if (settling) log.scan.log(message + ' (post-restart settle)');
+        else log.scan.warn(message);
+      }
       return null;
     }
+    this._setBackendState('ok');
 
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.toLowerCase().includes('application/json')) {
