@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - fix/central-client-library-auth-health
+      - feature/lan-auto-discovery
   pull_request:
     branches:
       - restore/pre-intelligent-library-workspace
+      - fix/central-client-library-auth-health
   workflow_dispatch:
 
 concurrency:
