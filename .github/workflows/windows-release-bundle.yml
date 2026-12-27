@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - integration/intelligent-library-workspace-l6
+  pull_request:
+    branches:
+      - integration/intelligent-library-workspace-l6
 
 permissions:
   contents: read
