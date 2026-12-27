@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, integration/intelligent-library-workspace-l6]
   pull_request:
-    branches: [main]
+    branches: [main, integration/intelligent-library-workspace-l6]
   workflow_dispatch:
 
 concurrency:
