@@ -347,6 +347,20 @@ func main() {
 	mux.HandleFunc("GET /api/health", healthHandler.Serve)
 	if centralMode {
 		mux.HandleFunc("/api/admin/network/health", centralNetworkHealthHandler(centralAuthHandler, scanner, pdfIndex != nil))
+		mux.HandleFunc("GET /api/admin/network/discovery", func(w http.ResponseWriter, r *http.Request) {
+			principal, ok := centralauth.FromContext(r.Context())
+			if !ok || principal.Role != centralauth.RoleSuperAdmin {
+				centralAuthHandler.Store.Audit(r.Context(), principal, r.RemoteAddr, "network_discovery_denied", "/api/admin/network/discovery", http.StatusForbidden)
+				http.Error(w, "Super Admin access required", http.StatusForbidden)
+				return
+			}
+			centralAuthHandler.Store.Audit(r.Context(), principal, r.RemoteAddr, "network_discovery_read", "/api/admin/network/discovery", http.StatusOK)
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Cache-Control", "no-store, private")
+			if err := json.NewEncoder(w).Encode(centraldiscovery.Snapshot()); err != nil {
+				log.Printf("network discovery response: %v", err)
+			}
+		})
 		mux.Handle("/api/central/", centralAuthHandler)
 	}
 
