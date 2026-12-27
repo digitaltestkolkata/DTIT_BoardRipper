@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+type NetworkSnapshot = {
+  collectedAt: string;
+  hostname: string;
+  adapters: Array<{ name: string; mac?: string; up: boolean; ipv4: string[] }>;
+  neighbors: Array<{ ip: string; mac?: string; interface?: string; state?: string; source: string }>;
+  limitations: string[];
+};
+
 type HealthSnapshot = {
   generated_at: string;
   overall_status: 'healthy' | 'degraded' | 'critical' | string;
@@ -33,6 +41,8 @@ function State({ value }: { value: string }) {
 export function CentralNetworkDashboard() {
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<HealthSnapshot | null>(null);
+  const [network, setNetwork] = useState<NetworkSnapshot | null>(null);
+  const [networkError, setNetworkError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [stale, setStale] = useState(false);
@@ -45,10 +55,19 @@ export function CentralNetworkDashboard() {
     inFlight.current = true;
     setBusy(true);
     try {
-      const response = await fetch('/api/admin/network/health', { cache: 'no-store' });
+      const [response, networkResponse] = await Promise.all([
+        fetch('/api/admin/network/health', { cache: 'no-store' }),
+        fetch('/api/admin/network/discovery', { cache: 'no-store' }),
+      ]);
       if (!response.ok) throw new Error(response.status === 403 ? 'Super Admin access is required.' : 'Health snapshot unavailable (HTTP ' + response.status + ').');
       const next = await response.json() as HealthSnapshot;
       if (mounted.current) { snapshotRef.current = next; setSnapshot(next); setError(''); setStale(false); }
+      if (networkResponse.ok) {
+        const inventory = await networkResponse.json() as NetworkSnapshot;
+        if (mounted.current) { setNetwork(inventory); setNetworkError(''); }
+      } else if (mounted.current) {
+        setNetworkError('LAN inventory unavailable (HTTP ' + networkResponse.status + ').');
+      }
     } catch (e) {
       if (mounted.current) { setError(e instanceof Error ? e.message : 'Health refresh failed.'); setStale(Boolean(snapshotRef.current)); }
     } finally {
@@ -116,6 +135,36 @@ export function CentralNetworkDashboard() {
           <section style={{ display: 'grid', gap: 7 }}>
             <h3 style={{ margin: 0, fontSize: 14 }}>Scanner status</h3>
             <div style={{ color: '#cbd5e1', fontSize: 12 }}>State: {snapshot.scanner.state} · Scanned: {snapshot.scanner.last_scan.scanned}/{snapshot.scanner.last_scan.total} · Errors: {snapshot.scanner.last_scan.errors}</div>
+          </section>
+          <section style={{ display: 'grid', gap: 8 }}>
+            <h3 style={{ margin: 0, fontSize: 14 }}>LAN adapter inventory</h3>
+            {networkError && <div role="alert" style={{ color: '#fca5a5', fontSize: 11 }}>{networkError}</div>}
+            {network && <>
+              <div style={{ color: '#94a3b8', fontSize: 11 }}>Server hostname: {network.hostname || 'Unavailable'} · Collected: {new Date(network.collectedAt).toLocaleString()}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 8 }}>
+                {network.adapters.map((adapter, i) => <div key={adapter.name + i} style={tile}>
+                  <strong style={{ fontSize: 12 }}>{adapter.name} · {adapter.up ? 'UP' : 'DOWN'}</strong>
+                  <span style={{ fontSize: 11, color: '#cbd5e1' }}>IPv4: {adapter.ipv4.join(', ') || 'Unavailable'}</span>
+                  <span style={{ fontSize: 11, color: '#94a3b8' }}>MAC: {adapter.mac || 'Unavailable'}</span>
+                </div>)}
+              </div>
+              <h4 style={{ margin: '5px 0 0', fontSize: 12 }}>Known LAN neighbors ({network.neighbors.length})</h4>
+              {network.neighbors.length ? <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+                  <thead><tr>{['IP address', 'MAC address', 'Interface', 'State', 'Source'].map(label => <th key={label} style={{ textAlign: 'left', padding: 7, borderBottom: '1px solid #334155', color: '#94a3b8' }}>{label}</th>)}</tr></thead>
+                  <tbody>{network.neighbors.map((neighbor, i) => <tr key={neighbor.ip + i}>
+                    <td style={{ padding: 7, borderBottom: '1px solid #1e293b' }}>{neighbor.ip}</td>
+                    <td style={{ padding: 7, borderBottom: '1px solid #1e293b' }}>{neighbor.mac || 'Unavailable'}</td>
+                    <td style={{ padding: 7, borderBottom: '1px solid #1e293b' }}>{neighbor.interface || '—'}</td>
+                    <td style={{ padding: 7, borderBottom: '1px solid #1e293b' }}>{neighbor.state || '—'}</td>
+                    <td style={{ padding: 7, borderBottom: '1px solid #1e293b' }}>{neighbor.source}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div> : <div style={{ color: '#94a3b8', fontSize: 11 }}>No cached LAN neighbors found. This does not prove the LAN is empty.</div>}
+              <ul style={{ margin: 0, paddingLeft: 18, color: '#94a3b8', fontSize: 10 }}>
+                {network.limitations.map((limitation, i) => <li key={i}>{limitation}</li>)}
+              </ul>
+            </>}
           </section>
           <section style={{ display: 'grid', gap: 7 }}>
             <h3 style={{ margin: 0, fontSize: 14 }}>Recent activity</h3>
