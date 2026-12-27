@@ -1,0 +1,72 @@
+name: Central Client Fix Validation
+
+on:
+  push:
+    branches:
+      - fix/central-client-library-auth-health
+  pull_request:
+    branches:
+      - restore/pre-intelligent-library-workspace
+  workflow_dispatch:
+
+concurrency:
+  group: central-client-fix-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-typecheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+      - run: cd src/frontend && npm ci
+      - run: cd src/frontend && npx eslint .
+      - run: cd src/frontend && npx tsc -b --noEmit
+
+  frontend-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+      - run: cd src/frontend && npm ci
+      - run: cd src/frontend && npx playwright install --with-deps chromium
+      - name: Frontend smoke test
+        run: cd src/frontend && npx playwright test ci-smoke.spec.ts
+        env:
+          CI: true
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: central-client-playwright-report
+          path: src/frontend/test-results/
+          retention-days: 7
+
+  backend-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache-dependency-path: src/backend/go.sum
+      - run: cd src/backend && go test ./... -v -count=1
+
+  docker-smoke:
+    runs-on: ubuntu-24.04
+    needs: backend-tests
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t dtit-central-client-validation:${{ github.sha }} .
+      - run: |
+          docker run -d --name dtit-central-smoke -p 8080:8080 dtit-central-client-validation:${{ github.sha }}
+          sleep 3
+          curl -f http://localhost:8080/ || (docker logs dtit-central-smoke && exit 1)
+          docker stop dtit-central-smoke
