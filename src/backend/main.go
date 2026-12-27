@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log"
@@ -19,6 +20,8 @@ import (
 	"encoding/json"
 
 	"boardripper/boarddb"
+	"boardripper/centralauth"
+	"boardripper/centralvault"
 	"boardripper/databank"
 	"boardripper/handlers"
 	"boardripper/librarysync"
@@ -229,6 +232,7 @@ func main() {
 
 	// File API routes (existing)
 	fileHandler := handlers.NewFileHandler(dataDir, scanner.ScanRoot, scanner.ExtractMetadata, scanner.IndexFile)
+	fileHandler.SetExtensionRegistry(scanner.FileExtensions)
 	// Drop-to-library dedup: a byte-identical file anywhere in the library
 	// is reused instead of copied into incoming/.
 	fileHandler.SetDedupFunc(scanner.FindIdenticalFile)
@@ -310,6 +314,31 @@ func main() {
 		log.Fatal("update secret:", err)
 	}
 	log.Printf("update auth: per-install secret loaded from %s", filepath.Join(dataDir, ".update-secret"))
+
+	// Optional Central LAN authentication. Local desktop deployments retain
+	// their existing behaviour unless CENTRAL_AUTH_ENABLED=true is set.
+	var centralAuth *centralauth.Handler
+	centralTLSCert, centralTLSKey := "", ""
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("CENTRAL_AUTH_ENABLED")), "true") {
+		centralStore, openErr := centralauth.Open(filepath.Join(dataDir, "central"))
+		if openErr != nil {
+			log.Fatalf("central authentication: %v", openErr)
+		}
+		defer centralStore.Close()
+		centralAuth = centralauth.NewHandler(centralStore, secret, os.Getenv("DTIT_LICENSE_PUBLIC_KEY"))
+		centralTLSCert = strings.TrimSpace(os.Getenv("CENTRAL_TLS_CERT_FILE"))
+		centralTLSKey = strings.TrimSpace(os.Getenv("CENTRAL_TLS_KEY_FILE"))
+		if centralTLSCert == "" || centralTLSKey == "" {
+			log.Fatal("CENTRAL_AUTH_ENABLED requires CENTRAL_TLS_CERT_FILE and CENTRAL_TLS_KEY_FILE; refusing to expose bearer sessions over plaintext HTTP")
+		}
+		mux.Handle("/api/central/", centralAuth)
+		folderHandler, folderErr := centralvault.NewFolderHandler(scanner.ScanRoot())
+		if folderErr != nil {
+			log.Fatalf("central Vault folder handler: %v", folderErr)
+		}
+		mux.Handle("/api/vault/folders", folderHandler)
+		log.Printf("Central LAN authentication enabled; session lifetime=%s", centralauth.SessionLifetime)
+	}
 
 	bootstrap := handlers.NewBootstrapHandler(secret)
 	mux.HandleFunc("GET /api/update/bootstrap", bootstrap.Serve)
@@ -662,6 +691,9 @@ func main() {
 	// CSRF check has to see the request before mux dispatches; gzip wraps
 	// only the inner handler so headers go on the un-compressed response.
 	handler := withSecurityHeaders(withCSRFCheck(gzipMiddleware(mux)))
+	if centralAuth != nil {
+		handler = centralAuth.Middleware(handler)
+	}
 	// Protocol-level timeouts (slowloris defence). ReadHeaderTimeout caps
 	// how long a client can drip-feed headers; ReadTimeout caps the whole
 	// request including body (file uploads up to ~5 min); WriteTimeout
@@ -675,6 +707,9 @@ func main() {
 		WriteTimeout:      5 * time.Minute,
 		IdleTimeout:       2 * time.Minute,
 	}
+	if centralAuth != nil {
+		srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	}
 
 	// Graceful shutdown. On SIGTERM (Docker stop / Synology container
 	// restart) or SIGINT (Ctrl-C in dev): cancel any active scan, stop
@@ -686,8 +721,14 @@ func main() {
 	signal.Notify(sigCh, syscall.SIGTERM, syscall.SIGINT)
 	serverErrCh := make(chan error, 1)
 	go func() {
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			serverErrCh <- err
+		var serveErr error
+		if centralAuth != nil {
+			serveErr = srv.ListenAndServeTLS(centralTLSCert, centralTLSKey)
+		} else {
+			serveErr = srv.ListenAndServe()
+		}
+		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			serverErrCh <- serveErr
 		}
 		close(serverErrCh)
 	}()

@@ -49,7 +49,7 @@ export interface DatabankFile {
   path: string;
   filename: string;
   extension: string;
-  file_type: 'board' | 'pdf';
+  file_type: 'board' | 'pdf' | 'bios' | 'image';
   size: number;
   mod_time: number;
   scan_time: number;
@@ -302,12 +302,12 @@ export interface BrowseResult {
 }
 
 export type LoadStatus = 'idle' | 'loading' | 'loaded' | 'error';
-export type ViewMode = 'history' | 'metadata' | 'folders' | 'model' | 'search' | 'bench';
+export type ViewMode = 'history' | 'metadata' | 'folders' | 'model' | 'search' | 'bench' | 'workspace';
 
 /** Entry in the recently-opened history */
 export interface RecentItem {
   fileName: string;
-  fileType: 'board' | 'pdf';
+  fileType: 'board' | 'pdf' | 'bios' | 'image';
   path: string;
   openedAt: number;
   /** Databank file ID (if available) */
@@ -399,13 +399,15 @@ class DatabankStore extends Emitter {
 
   private _files: DatabankFile[] = [];
   private _filesVersion = 0;
-  /** Transport for the full file list. 'stream' = progressive NDJSON (now
-   *  gzipped server-side); 'bulk' = one gzipped JSON GET — smaller/faster on
-   *  slow links but no progressive rows. Persisted; a change reloads via the
-   *  new transport. The `stream` path auto-falls-back to `bulk` on failure. */
+  /** Transport for the full file list. Browser builds use progressive
+   *  NDJSON. Electron uses one gzipped JSON response: desktop Chromium can
+   *  prematurely terminate long-lived NDJSON streams on large libraries.
+   *  Keep this runtime-specific so browser streaming remains unchanged. */
   private _libraryLoadMode: 'stream' | 'bulk' =
-    (typeof localStorage !== 'undefined' && localStorage.getItem('br.libraryLoadMode') === 'bulk')
-      ? 'bulk' : 'stream';
+    (typeof window !== 'undefined' && 'electronAPI' in window)
+      ? 'bulk'
+      : (typeof localStorage !== 'undefined' && localStorage.getItem('br.libraryLoadMode') === 'bulk')
+        ? 'bulk' : 'stream';
   /** True once the full file list has been fetched. False while we're showing
    *  a partial subset (e.g. only the files referenced by the History tab). */
   private _filesComplete = false;
@@ -1027,11 +1029,12 @@ class DatabankStore extends Emitter {
    *  ensureLoaded can transition to 'error' on any thrown failure. */
   private async _runStartupLoad(): Promise<void> {
     try {
-      // First contact: an empty History tab is a dead-end — a new user with a
-      // mounted library would see nothing. Boot to the Board# view instead;
-      // History stays the default once the user has actually opened files.
+      // First contact: an empty History tab is a dead-end. Start in the
+      // Intelligent Library Workspace so BoardView, schematic/PDF, BIOS and
+      // reference-image assets are discoverable together by part number.
+      // Users with history retain the familiar History landing view.
       if (this._viewMode === 'history' && this._recentItems.length === 0) {
-        this._viewMode = 'metadata';
+        this._viewMode = 'workspace';
       }
 
       // Lite web build: no HTTP backend and no Electron IPC — there is
@@ -1600,7 +1603,7 @@ class DatabankStore extends Emitter {
   /** Fetch a single file's detail including its bindings */
   async fetchFileDetail(id: number): Promise<FileDetail | null> {
     const data = await this.apiFetch<FileDetail>(`/api/databank/files/${id}`);
-    if (data) {
+    if (data && this._selectedFileId === id) {
       this._selectedFileDetail = data;
       this.notify();
     }
@@ -2463,8 +2466,11 @@ class DatabankStore extends Emitter {
 
   selectFile(id: number | null) {
     this._selectedFileId = id;
-    if (id === null) this._selectedFileDetail = null;
+    this._selectedFileDetail = null;
     this.notify();
+    // Load the selected row's bindings/details without blocking the UI.
+    // fetchFileDetail guards against a slower previous selection winning a race.
+    if (id !== null) void this.fetchFileDetail(id);
   }
 
   /** Fetch a file's ArrayBuffer from the backend for opening in the viewer.
@@ -2686,9 +2692,10 @@ class DatabankStore extends Emitter {
     this._folderState = folderLibrary.state;
     this._libraryPath = scan.rootName;
     const boards = scan.files.reduce((n, f) => n + (f.file_type === 'board' ? 1 : 0), 0);
+    const pdfs = scan.files.reduce((n, f) => n + (f.file_type === 'pdf' ? 1 : 0), 0);
     this._stats = {
       boards,
-      pdfs: scan.files.length - boards,
+      pdfs,
       bindings: 0,
       db_size_bytes: 0,
       last_file_scan_at: Math.floor(Date.now() / 1000),
