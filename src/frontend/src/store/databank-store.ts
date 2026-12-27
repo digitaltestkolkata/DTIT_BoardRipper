@@ -1313,6 +1313,20 @@ class DatabankStore extends Emitter {
       }
     }
 
+    // Keep a stable snapshot while refreshing. Both transport implementations
+    // currently stream into the live store; if the request fails midway (for
+    // example, a 403 on a normal Central role), restore the last complete view
+    // rather than leaving a blank or partially populated Library.
+    const previousFiles = this._files;
+    const previousFilesById = this._filesById;
+    const previousFilesByPath = this._filesByPath;
+    const previousFilesComplete = this._filesComplete;
+    const previousFilesSignature = this._filesSignature;
+    const previousFilesVersion = this._filesVersion;
+    const previousMetadataCache = this._metadataCache;
+    const previousModelCache = this._modelCache;
+    const previousUnrecognizedTreeCache = this._unrecognizedTreeCache;
+
     // Network path. Transport chosen by `_libraryLoadMode`; both share the
     // in-memory + IDB short-circuits above, so this only runs on a cold or
     // changed library. `stream` = progressive NDJSON (now gzipped server-side);
@@ -1326,6 +1340,21 @@ class DatabankStore extends Emitter {
         log.scan.warn('library load: stream path failed — falling back to bulk API (GET /api/databank/files)');
         libraryLoadStore.setPhase('streaming', t('library.load.retryingBulk', 'Retrying with a single request…'));
         await this._fetchFilesBulk(signature, t0);
+      }
+    }
+
+    if (!this._filesComplete) {
+      this._files = previousFiles;
+      this._filesById = previousFilesById;
+      this._filesByPath = previousFilesByPath;
+      this._filesComplete = previousFilesComplete;
+      this._filesSignature = previousFilesSignature;
+      this._filesVersion = previousFilesVersion;
+      this._metadataCache = previousMetadataCache;
+      this._modelCache = previousModelCache;
+      this._unrecognizedTreeCache = previousUnrecognizedTreeCache;
+      if (previousFiles.length > 0) {
+        log.scan.warn('Central Library refresh did not complete; restored the previous Library snapshot');
       }
     }
 
