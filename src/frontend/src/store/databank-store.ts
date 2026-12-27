@@ -888,6 +888,7 @@ class DatabankStore extends Emitter {
     // the ones that slip through (fetchFileDetail on every file click).
     if (!hasBackend()) return null;
     const method = init?.method ?? 'GET';
+    const centralClient = typeof window !== 'undefined' && window.electronAPI?.centralClientMode === true;
     // During the post-update settle window the proxy → new container handoff
     // routinely produces 502/503 for a few seconds; treat those as expected
     // and demote to a debug log so the user doesn't read them as a broken
@@ -896,11 +897,14 @@ class DatabankStore extends Emitter {
     try {
       const res = await fetch(url, init);
       if (!res.ok) {
-        // Surface the status + URL on every failure so a stale backend
-        // (e.g. missing the PATCH /api/databank/bindings/{id} route) shows
-        // up in devtools instead of silently leaving the UI unchanged.
-        if (settling) log.scan.log(`API ${method} ${url} → HTTP ${res.status} (post-restart settle)`);
-        else log.scan.warn(`API ${method} ${url} → HTTP ${res.status}`);
+        // A Central Client can reach the server while an individual API
+        // request is rejected by session/ACL middleware. Do not mislabel an
+        // authenticated HTTP rejection as a dead backend: keep the exact
+        // status and route visible for diagnostics.
+        const detail = `API ${method} ${url} → HTTP ${res.status}`;
+        if (settling) log.scan.log(`${detail} (post-restart settle)`);
+        else if (centralClient && (res.status === 401 || res.status === 403)) log.scan.warn(`Central Library access rejected: ${detail}`);
+        else log.scan.warn(detail);
         throw new Error(`HTTP ${res.status}`);
       }
       const contentType = res.headers.get('content-type') || '';
@@ -911,12 +915,25 @@ class DatabankStore extends Emitter {
       this._backendWarned = false;
       this._setBackendState('ok');
       return await res.json();
-    } catch {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const accessRejected = centralClient && /^HTTP (401|403)$/.test(message);
       if (!this._backendWarned && !settling) {
-        log.scan.warn('Backend unavailable — is the BoardRipper server running? (dev: go backend on :1336)');
+        if (accessRejected) {
+          log.scan.warn(`Central Library request was rejected (${message}). Check the signed-in session and this user's Library read permission.`);
+        } else if (centralClient) {
+          log.scan.warn(`Central Library API is unavailable: ${message}. Check the Central Server API route and connection.`);
+        } else {
+          log.scan.warn('Backend unavailable — is the BoardRipper server running? (dev: go backend on :1336)');
+        }
         this._backendWarned = true;
       }
-      this._setBackendState('down');
+      // 401/403 proves that an HTTP server answered. The CentralAuthGate
+      // handles expired sessions (401); a 403 is an ACL decision, not a
+      // transport outage. Keep the backend reachable and avoid false offline
+      // transitions/retry loops for authorization failures.
+      if (!accessRejected) this._setBackendState('down');
+      else this._setBackendState('ok');
       return null;
     }
   }
